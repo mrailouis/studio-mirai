@@ -34,6 +34,8 @@ export class Runner {
   history: Job[] = [];
   pending = new Map<string, AbortController>();
   tail = Promise.resolve();
+  // text jobs (chat, plans, reviews) don't wait behind image jobs, and vice versa
+  private lanes = new Map<string, Promise<void>>();
   constructor(
     private root: string,
     private emit: (j: Job) => void,
@@ -111,7 +113,9 @@ export class Runner {
     this.pending.set(item.id, controller);
     this.history.unshift(item);
     await save();
-    this.tail = this.tail
+    const lane =
+      options?.kind === "chat" || options?.kind === "plan" ? "text" : "main";
+    const queue = (this.lanes.get(lane) ?? Promise.resolve())
       .then(async () => {
         const timer = AbortSignal.timeout(options ? 600000 : this.timeout);
         const signal = AbortSignal.any([timer, controller.signal]);
@@ -181,5 +185,8 @@ export class Runner {
         }
       })
       .catch(console.error);
+    this.lanes.set(lane, queue);
+    // settles when every lane has drained
+    this.tail = Promise.all([...this.lanes.values()]).then(() => {});
   }
 }

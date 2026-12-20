@@ -423,7 +423,8 @@ export function PlannerSwitch({
   s,
   call,
   disabled,
-}: Pick<Props, "s" | "call"> & { disabled?: boolean }) {
+  compact,
+}: Pick<Props, "s" | "call"> & { disabled?: boolean; compact?: boolean }) {
   return (
     <div
       className="actions plannerSwitch"
@@ -448,7 +449,7 @@ export function PlannerSwitch({
           {provider === "claude" ? "Claude" : "Codex"}
         </button>
       ))}
-      <small>{t("plannerKeepsHistory")}</small>
+      {!compact && <small>{t("plannerKeepsHistory")}</small>}
     </div>
   );
 }

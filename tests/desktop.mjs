@@ -34,6 +34,7 @@ try {
   await click("New project");
   await page.locator("input").fill("未来 Test");
   await click("Create project");
+  await page.getByRole("tab", { name: "Story notes", exact: true }).click();
   await page.getByLabel("Premise").fill("Opening scene");
   await click("Save changes");
   await page.getByText("Saved", { exact: true }).waitFor();
@@ -45,6 +46,7 @@ try {
   await app.close();
   page = await launch();
   await click("フォルダーを開く");
+  await page.getByRole("tab", { name: "物語のメモ", exact: true }).click();
   await page.getByText("完了 · 100%").waitFor();
   assert.equal(await page.getByLabel("あらすじ").inputValue(), "Opening scene");
   await click("設定");

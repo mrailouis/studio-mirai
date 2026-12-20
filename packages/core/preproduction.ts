@@ -17,9 +17,18 @@ export const preState = z.object({
   step: z.enum(preSteps).default("concept"),
   // when each step was proceeded from
   done: z.partialRecord(z.enum(preSteps), z.string().max(40)).default({}),
+  // the editor runs actions and moves through the steps by itself
+  auto: z.boolean().default(true),
+  // with autopilot: still ask before actions that draw images
+  askImages: z.boolean().default(false),
 });
 export type PreState = z.infer<typeof preState>;
-export const defaultPre = (): PreState => ({ step: "concept", done: {} });
+export const defaultPre = (): PreState => ({
+  step: "concept",
+  done: {},
+  auto: true,
+  askImages: false,
+});
 export const nextStep = (s: PreStep): PreStep | null =>
   preSteps[preSteps.indexOf(s) + 1] ?? null;
 /** What the guide checks, from the project and its editor threads. */

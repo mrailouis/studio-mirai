@@ -84,6 +84,8 @@ function newer(previous: Job | undefined, incoming: Job) {
     return previous;
   return incoming;
 }
+const workspaces = ["planning", "scenes", "pages", "notes"] as const;
+type Workspace = (typeof workspaces)[number];
 function App() {
   const [s, set] = useState<State>({
     settings: {
@@ -223,6 +225,19 @@ function App() {
   }, [dirty]);
   const alert = error && <p role="alert">{t(error)}</p>;
   const [legal, showLegal] = useState<"" | "terms" | "privacy">("");
+  const [ws, pickWs] = useState<Workspace>("planning");
+  useEffect(() => {
+    const saved = p && sessionStorage.getItem(`mirai:ws:${p.id}`);
+    pickWs(
+      workspaces.includes(saved as Workspace)
+        ? (saved as Workspace)
+        : "planning",
+    );
+  }, [p?.id]);
+  const setWs = (k: Workspace) => {
+    pickWs(k);
+    if (p) sessionStorage.setItem(`mirai:ws:${p.id}`, k);
+  };
   if (booted && s.settings.accepted !== TERMS_VERSION)
     return (
       <main className="legalGate">
@@ -239,12 +254,42 @@ function App() {
     );
   return (
     <>
-      <header>
+      <header className="appBar">
         <div className="logo">
           <b>{t("seal")}</b>
           <strong>{t("brand")}</strong>
           <span>{t("jp")}</span>
         </div>
+        {p && (
+          <>
+            <button
+              className="back"
+              disabled={busy}
+              onClick={() => {
+                if (!dirty || confirm(t("discard"))) call({ type: "close" });
+              }}
+            >
+              <ArrowLeft />
+              {t("desk")}
+            </button>
+            <h1 className="projectName" title={s.folder}>
+              {p.name}
+            </h1>
+            <nav className="workspaces" role="tablist" aria-label={p.name}>
+              {workspaces.map((k) => (
+                <button
+                  key={k}
+                  role="tab"
+                  aria-selected={ws === k}
+                  onClick={() => setWs(k)}
+                >
+                  {t(k === "notes" ? "story" : k)}
+                </button>
+              ))}
+            </nav>
+          </>
+        )}
+        <span className="appBarSpacer" />
         <select
           className="language"
           aria-label={t("language")}
@@ -277,7 +322,7 @@ function App() {
           <Settings />
         </button>
       </header>
-      <main>
+      <main className={p ? "project" : "start"}>
         {!modal && alert}
         {!p ? (
           <>
@@ -341,28 +386,22 @@ function App() {
           </>
         ) : (
           <>
-            <button
-              className="back"
-              disabled={busy}
-              onClick={() => {
-                if (!dirty || confirm(t("discard"))) call({ type: "close" });
-              }}
-            >
-              <ArrowLeft />
-              {t("desk")}
-            </button>
-            <h1>{p.name}</h1>
-            <p>{s.folder}</p>
-            <SceneDesk key={p.id} api={api} s={s} call={call} busy={busy} />
-            <StoryDesk api={api} s={s} call={call} busy={busy} />
-            <PageDesk
-              key={"pages-" + p.id}
-              api={api}
-              s={s}
-              call={call}
-              busy={busy}
-            />
-            <div className="columns">
+            <div className="workspace" hidden={ws !== "planning"}>
+              <StoryDesk api={api} s={s} call={call} busy={busy} />
+            </div>
+            <div className="workspace" hidden={ws !== "scenes"}>
+              <SceneDesk key={p.id} api={api} s={s} call={call} busy={busy} />
+            </div>
+            <div className="workspace" hidden={ws !== "pages"}>
+              <PageDesk
+                key={"pages-" + p.id}
+                api={api}
+                s={s}
+                call={call}
+                busy={busy}
+              />
+            </div>
+            <div className="workspace columns" hidden={ws !== "notes"}>
               <section>
                 <div className="line divider">
                   <h2>{t("story")}</h2>
@@ -488,11 +527,12 @@ function App() {
             </div>
           </>
         )}
-        <footer>
-          <HardDrive />
-          {t(desktop ? "local" : "dev")}
-        </footer>
       </main>
+      <footer className={p ? "statusBar" : undefined}>
+        <HardDrive />
+        {t(desktop ? "local" : "dev")}
+        {p && <span className="statusPath">{s.folder}</span>}
+      </footer>
       {modal === "new" && (
         <Modal title={t("new")} close={close}>
           <form

@@ -1,3 +1,11 @@
+import {
+  studioBrief,
+  followUp,
+  costly,
+  type Action,
+} from "../../packages/core/studio.ts";
+import type { PreStep } from "../../packages/core/preproduction.ts";
+import { plannedPages, type Target } from "../../packages/core/review.ts";
 import { Docs } from "../../packages/jobs/docs.ts";
 import {
   docInstruction,
@@ -111,6 +119,39 @@ export function service(
     drawings: Drawings | undefined,
     tones: Tones | undefined,
     docs: Docs | undefined;
+  // serialized entry point, for work that starts from a finished job
+  let self: (input: unknown, selected?: string) => Promise<State> = async () =>
+    s;
+  // studio actions waiting for their jobs, to tell the editor when they finish
+  type Follow = {
+    kind: string;
+    match: (label: string) => boolean;
+    // more jobs of this action still to come (e.g. pencil after blue)
+    more?: () => boolean;
+  };
+  let follows: Follow[] = [];
+  // automatic actions since the author last wrote
+  let autoRuns = 0;
+  const active = (prefix: string) =>
+    !!runner?.history.some(
+      (j) =>
+        j.label?.startsWith(prefix) && ["queued", "running"].includes(j.status),
+    );
+  const afterJob = async (j: Job) => {
+    if (!j.label || !["complete", "failed", "cancelled"].includes(j.status))
+      return;
+    const f = follows.find((x) => x.match(j.label!));
+    if (!f) return;
+    const ok = j.status === "complete";
+    if (ok && f.more?.()) return;
+    follows = follows.filter((x) => x !== f);
+    await self({
+      type: "studioFollow",
+      kind: f.kind,
+      ok,
+      detail: ok ? "" : (j.detail ?? j.reason ?? ""),
+    }).catch(() => {});
+  };
   let runner: Runner | undefined,
     original = "",
     loaded = false;
@@ -303,12 +344,18 @@ export function service(
         r.type === "editorScaffold" ||
         r.type === "scaffoldApply" ||
         r.type === "editorRoute" ||
-        r.type === "routeChoose"
+        r.type === "routeChoose" ||
+        r.type === "studioSend" ||
+        r.type === "studioFollow" ||
+        r.type === "studioAct" ||
+        r.type === "studioDismiss" ||
+        r.type === "studioMode"
       ) {
         if (!s.project || !editor || !runner) return { ...s, error: "invalid" };
         if (r.type === "editorHistory")
           return { ...s, editorHistory: await editor.conversations() };
-        const t = await editor.thread(r.thread);
+        const threadId = "thread" in r ? r.thread : "studio";
+        const t = await editor.thread(threadId);
         const conversations = await editor.conversations();
         const projectMemory = JSON.stringify({
           pitch: (s.project as { pitch?: unknown }).pitch,
@@ -381,9 +428,228 @@ export function service(
           runner.pending.size > 0 &&
           [...s.jobs].some(
             (j) =>
-              j.label?.endsWith("|" + r.thread) &&
+              j.label?.endsWith("|" + threadId) &&
               ["queued", "running"].includes(j.status),
           );
+        if (
+          r.type === "studioSend" ||
+          r.type === "studioFollow" ||
+          r.type === "studioAct" ||
+          r.type === "studioDismiss" ||
+          r.type === "studioMode"
+        ) {
+          const setStatus = async (
+            message: number,
+            index: number,
+            status: Action["status"],
+          ) => {
+            const now = await editor!.thread("studio");
+            const m = now.messages[message];
+            if (!m?.actions?.[index]) return;
+            m.actions[index] = { ...m.actions[index], status };
+            await editor!.save(now);
+          };
+          const latest = () => s.project!.series.chapters.at(-1);
+          // run one action; returns an error key or null
+          const runAction = async (a: Action): Promise<string | null> => {
+            const single = (label: string, kind: string) =>
+              follows.push({ kind, match: (l) => l === label });
+            const via = async (req: unknown) =>
+              (await handle(req)).error ?? null;
+            switch (a.kind) {
+              case "draftPitch":
+                single("pitch|concept", "pitch");
+                return via({ type: "editorPitch", thread: "concept" });
+              case "draftWorld":
+                single("scaffold|settings", "scaffold");
+                return via({ type: "editorScaffold", thread: "settings" });
+              case "researchTargets":
+                single("route|route", "route");
+                return via({ type: "editorRoute", thread: "route" });
+              case "chooseTarget":
+                return via({
+                  type: "routeChoose",
+                  thread: "route",
+                  index: a.index ?? 0,
+                });
+              case "drawSheets":
+                follows.push({
+                  kind: "sheets",
+                  match: (l) => l.startsWith("sheet|"),
+                  more: () => active("sheet|"),
+                });
+                return via({ type: "sheetsAll" });
+              case "planChapter": {
+                const route = (s.project as { route?: Target }).route;
+                single("plan", "plan");
+                return via({
+                  type: "chapterPlan",
+                  number: (latest()?.number ?? 0) + 1,
+                  title: "",
+                  pages: a.pages ?? plannedPages(route, 16),
+                  structure: a.structure ?? "kishotenketsu",
+                  notes: a.notes ?? "",
+                });
+              }
+              case "reviewPlot": {
+                const c = latest();
+                if (!c) return "invalid";
+                single("plotreview|" + c.id, "plotreview");
+                return via({ type: "chapterReview", chapter: c.id });
+              }
+              case "storyboardAll":
+              case "restoryboard": {
+                const c = latest();
+                if (!c) return "invalid";
+                const page =
+                  a.kind === "restoryboard"
+                    ? c.pages.find((x) => x.number === a.page)
+                    : null;
+                if (a.kind === "restoryboard" && !page) return "invalid";
+                follows.push({
+                  kind:
+                    a.kind === "restoryboard" ? "restoryboard" : "storyboards",
+                  match: (l) => l.startsWith("name|"),
+                  more: () => active("name|"),
+                });
+                return via({
+                  type: "storyboard",
+                  chapter: c.id,
+                  page: page?.id ?? null,
+                  redo: a.kind === "restoryboard",
+                });
+              }
+              case "goTo":
+                return via({ type: "preGo", step: a.step });
+              case "proceed":
+                return via({
+                  type: "preProceed",
+                  step: s.project!.pre.step,
+                  force: false,
+                });
+            }
+          };
+          const studioChat = async (text: string, role: "user" | "app") => {
+            const pre = await preView();
+            const p = s.project!;
+            const route = (p as { route?: { name?: string; pages?: string } })
+              .route;
+            await editor!.chat(
+              "studio",
+              text,
+              studioBrief({
+                language: languageName(s.settings.locale),
+                step: pre.step,
+                checks: pre.checks,
+                ready: pre.ready,
+                done: Object.keys(pre.done) as PreStep[],
+                auto: p.pre.auto,
+                askImages: p.pre.askImages,
+                summary: [
+                  "Title: " + p.name,
+                  "Premise: " + (p.bible.premise || "(none yet)"),
+                  "Cast: " +
+                    (p.characters
+                      .map((c) => c.name + (c.sheets.length ? " (sheet)" : ""))
+                      .join(", ") || "(none yet)"),
+                  "Target: " +
+                    (route?.name
+                      ? route.name + " (" + (route.pages ?? "?") + " pages)"
+                      : "(none yet)"),
+                  "Chapters: " +
+                    p.series.chapters
+                      .map(
+                        (c) =>
+                          c.number +
+                          ". " +
+                          c.title +
+                          " (" +
+                          c.pages.length +
+                          " pages)",
+                      )
+                      .join("; "),
+                ].join("\n"),
+              }),
+              runner!,
+              plannerBin,
+              askPlanner,
+              fileDocs,
+              {
+                role,
+                act: async (list, message) => {
+                  const now = await editor!.thread("studio");
+                  const all = now.messages[message]?.actions ?? [];
+                  const pre = s.project!.pre;
+                  // a runaway loop of automatic actions stops and waits for the author
+                  if (autoRuns >= 15) return;
+                  for (const a of list) {
+                    if (pre.auto && pre.askImages && costly(a.kind)) continue;
+                    const i = all.findIndex(
+                      (x) => x.kind === a.kind && x.label === a.label,
+                    );
+                    if (i < 0) continue;
+                    autoRuns++;
+                    await self({ type: "studioAct", message, action: i });
+                  }
+                },
+              },
+            );
+          };
+          if (r.type === "studioMode") {
+            if (
+              !(await writeProject({
+                ...s.project,
+                pre: { ...s.project.pre, auto: r.auto, askImages: r.askImages },
+              }))
+            )
+              return { ...s, error: "conflict" };
+          } else if (r.type === "studioSend") {
+            if (busy) return { ...s, error: "busy" };
+            autoRuns = 0;
+            await studioChat(r.text, "user");
+          } else if (r.type === "studioFollow") {
+            await studioChat(followUp(r.kind, r.ok, r.detail), "app");
+          } else if (r.type === "studioDismiss") {
+            await setStatus(r.message, r.action, "dismissed");
+          } else {
+            const a = t.messages[r.message]?.actions?.[r.action];
+            if (!a || a.status === "done") return { ...s, error: "invalid" };
+            const waiting = follows.length;
+            const before = s.project.pre.step;
+            const error = await runAction(a);
+            await setStatus(r.message, r.action, error ? "failed" : "done");
+            // autopilot: a step change starts the next step's conversation by itself
+            const after = s.project!.pre.step;
+            if (!error && s.project!.pre.auto && after !== before)
+              void self({
+                type: "studioFollow",
+                kind: "step",
+                ok: true,
+                detail: after,
+              });
+            if (error) {
+              // nothing started, so nothing to report back on
+              follows = follows.slice(0, waiting);
+              return {
+                ...s,
+                error: error as NonNullable<State["error"]>,
+                pre: await preView(),
+                editor: {
+                  thread: await editor.thread("studio"),
+                  library: await editor.library(),
+                },
+              };
+            }
+          }
+          s.pre = await preView();
+          return {
+            ...s,
+            editor: {
+              thread: await editor.thread("studio"),
+              library: await editor.library(),
+            },
+          };
+        }
         if (r.type === "editorSend") {
           if (busy) return { ...s, error: "busy" };
           await editor.chat(
@@ -518,7 +784,7 @@ export function service(
         return {
           ...s,
           editor: {
-            thread: await editor.thread(r.thread),
+            thread: await editor.thread(threadId),
             library: await editor.library(),
           },
         };
@@ -1834,7 +2100,11 @@ export function service(
         const jobs = join(folder, "jobs");
         if ((await lstat(jobs).catch(() => null))?.isSymbolicLink())
           return { ...s, error: "invalid" };
-        const next = new Runner(jobs, emit);
+        follows = [];
+        const next = new Runner(jobs, (j) => {
+          emit(j);
+          void afterJob(j);
+        });
         await next.restore();
         await persist({
           ...s.settings,
@@ -1881,7 +2151,7 @@ export function service(
     }
   }
   let tail = Promise.resolve();
-  return (input: unknown, selected?: string) => {
+  self = (input: unknown, selected?: string) => {
     const result = tail
       .then(() => handle(input, selected))
       .then((v) => structuredClone(v));
@@ -1891,4 +2161,5 @@ export function service(
     );
     return result;
   };
+  return self;
 }

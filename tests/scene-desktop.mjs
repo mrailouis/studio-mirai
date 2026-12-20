@@ -59,6 +59,7 @@ try {
   await click("New project");
   await page.locator("dialog input").fill("未来 Test");
   await click("Create project");
+  await page.getByRole("tab", { name: "Scene builder", exact: true }).click();
   await click("New scene");
   await page.getByLabel("Scene title").fill("Portrait");
   const image = await sharp({

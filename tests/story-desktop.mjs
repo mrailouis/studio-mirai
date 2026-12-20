@@ -240,7 +240,8 @@ try {
   await page.locator("dialog input").fill("未来 Test");
   await click("Create project");
   const story = page.locator(".storyDesk");
-  // editor chat (opens first), then the 企画書 into the bible
+  // the individual tools: editor chat, then the 企画書 into the bible
+  await story.getByRole("tab", { name: "Editor (企画)" }).click();
   await story
     .getByLabel("Message to the editor")
     .fill("A one-shot about a girl waiting on a roof in the rain.");
@@ -347,6 +348,7 @@ try {
     .getByText("ネームOK", { exact: true })
     .waitFor();
   await click("Lay out every page");
+  await page.getByRole("tab", { name: "Pages", exact: true }).click();
   await page.locator(".pageStrip button").nth(1).waitFor();
   if (shots)
     await page.screenshot({ path: join(shots, "story.png"), fullPage: true });
@@ -360,6 +362,9 @@ try {
     .getByRole("button", { name: "Saved", exact: true })
     .first()
     .waitFor();
+  await page
+    .getByRole("tab", { name: "Story and planning", exact: true })
+    .click();
   await story.getByRole("tab", { name: "Chapters" }).click();
   await click("Preflight");
   await story

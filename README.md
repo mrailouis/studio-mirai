@@ -25,6 +25,16 @@ Electron + React + TypeScript. English and Japanese UI.
 
 Full plan in [docs/spec.md](docs/spec.md).
 
+## Studio
+
+Planning opens on the Studio: one conversation with your editor from the first idea to rough
+storyboards of every page. The editor drafts the pitch, world, cast, art style, target, plot and
+storyboards through actions (buttons under its replies), keeps the documents, and says when to
+move on or go back. With **Autopilot** on, it runs the actions and moves through the steps by
+itself, stopping only for decisions that are yours; **Ask before drawing images** keeps image
+generation behind a click. The step rail shows where the project is; the side panel shows what the
+current step has produced.
+
 ## Pre-production guide
 
 Planning opens on a step-by-step guide. Each step explains what happens, has the one or two buttons

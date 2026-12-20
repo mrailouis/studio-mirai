@@ -24,6 +24,7 @@ import { plannedPages, type Target } from "../../packages/core/review";
 import { roles } from "../../packages/core/scaffold";
 import { boards } from "../../packages/core/preproduction";
 import { Guide } from "./Guide";
+import { Studio } from "./Studio";
 import { Documents } from "./Documents";
 const t = (k: string, v: Record<string, unknown> = {}) =>
   String(i18n.t(k, v as never));
@@ -1436,6 +1437,7 @@ function Conversations({ api, s }: Props) {
   );
 }
 const tabs = [
+  "studio",
   "guide",
   "docs",
   "editor",
@@ -1450,7 +1452,7 @@ type Tab = (typeof tabs)[number];
 export function StoryDesk(props: Props) {
   const [tab, setTab] = useState<Tab>(() => {
     const saved = sessionStorage.getItem(`mirai:tab:${props.s.project?.id}`);
-    return tabs.includes(saved as Tab) ? (saved as Tab) : "guide";
+    return tabs.includes(saved as Tab) ? (saved as Tab) : "studio";
   });
   useEffect(() => {
     if (props.s.project)
@@ -1474,13 +1476,15 @@ export function StoryDesk(props: Props) {
           ))}
         </div>
       </div>
-      {tab !== "guide" && tab !== "docs" && (
+      {tab !== "studio" && tab !== "guide" && tab !== "docs" && (
         <p className="toolsNote">
           {t("toolsNote")}{" "}
-          <button onClick={() => setTab("guide")}>{t("tab_guide")}</button>
+          <button onClick={() => setTab("studio")}>{t("tab_studio")}</button>
         </p>
       )}
-      {tab === "guide" ? (
+      {tab === "studio" ? (
+        <Studio {...props} />
+      ) : tab === "guide" ? (
         <Guide {...props} />
       ) : tab === "docs" ? (
         <Documents {...props} />

@@ -69,6 +69,7 @@ try {
   await click("New project");
   await page.locator("dialog input").fill("未来 Test");
   await click("Create project");
+  await page.getByRole("tab", { name: "Pages", exact: true }).click();
   // toolset: copy a suggestion, tweak it, use it
   await click("Toolsets");
   await page.getByText("No toolset chosen", { exact: false }).waitFor();

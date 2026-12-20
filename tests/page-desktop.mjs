@@ -38,6 +38,7 @@ try {
   await click("New project");
   await page.locator("dialog input").fill("未来 Test");
   await click("Create project");
+  await page.getByRole("tab", { name: "Pages", exact: true }).click();
   await click("New page");
   await page.getByRole("radio", { name: "Classic five" }).click();
   await page.getByLabel("Page title (optional)").fill("Opening");

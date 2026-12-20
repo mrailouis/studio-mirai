@@ -21,7 +21,7 @@ type Props = {
   busy: boolean;
 };
 /** Every character's reference sheets, with one button to draw the missing ones. */
-function CharacterSheets(props: Props & { toWorld: () => void }) {
+export function CharacterSheets(props: Props & { toWorld: () => void }) {
   const { s, call, busy, api } = props;
   const cast = s.project?.characters ?? [];
   const drawing = (id: string) =>

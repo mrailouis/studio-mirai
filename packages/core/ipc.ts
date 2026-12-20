@@ -260,6 +260,33 @@ export const request = z.discriminatedUnion("type", [
   }),
   // guided pre-production
   z.object({ type: z.literal("preLoad") }),
+  // the studio chat: one conversation through pre-production
+  z.object({
+    type: z.literal("studioSend"),
+    text: z.string().min(1).max(20000),
+  }),
+  z.object({
+    type: z.literal("studioAct"),
+    message: z.int().min(0),
+    action: z.int().min(0).max(3),
+  }),
+  // internal: an action's jobs finished; the editor reports on it
+  z.object({
+    type: z.literal("studioFollow"),
+    kind: z.string().max(40),
+    ok: z.boolean(),
+    detail: z.string().max(2000),
+  }),
+  z.object({
+    type: z.literal("studioMode"),
+    auto: z.boolean(),
+    askImages: z.boolean(),
+  }),
+  z.object({
+    type: z.literal("studioDismiss"),
+    message: z.int().min(0),
+    action: z.int().min(0).max(3),
+  }),
   z.object({ type: z.literal("preGo"), step: z.enum(preSteps) }),
   z.object({
     type: z.literal("preProceed"),

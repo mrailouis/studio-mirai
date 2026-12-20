@@ -1,3 +1,4 @@
+import { action } from "./studio.ts";
 import { z } from "zod";
 // The editor agent (担当編集): critique rules, the pitch document it drafts, and the
 // reference library of real titles it compares against.
@@ -66,10 +67,13 @@ export const pitchJsonSchema = () =>
   z.toJSONSchema(pitch, { target: "draft-7" });
 // ---------- chat ----------
 export const message = z.object({
-  role: z.enum(["user", "editor"]),
+  // "app": what the app reports back to the editor (an action finished)
+  role: z.enum(["user", "editor", "app"]),
   text: z.string().max(60000),
   at: z.string(),
   cost: z.number().nullable().optional(),
+  // studio chat: buttons the editor offered with this reply
+  actions: z.array(action).max(4).optional(),
 });
 export type Message = z.infer<typeof message>;
 export const thread = z.object({

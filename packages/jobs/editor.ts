@@ -1,3 +1,4 @@
+import { parseActions, type Action } from "../core/studio.ts";
 import { join } from "node:path";
 import { mkdir, readFile, writeFile, lstat, readdir } from "node:fs/promises";
 import atomic from "write-file-atomic";
@@ -222,17 +223,21 @@ export class Editor {
     ask: Ask = runClaude,
     // file <doc> blocks from the reply in the project's documents
     file?: (docs: { title: string; text: string }[]) => Promise<void>,
+    studio?: {
+      // who wrote `text`: the author, or the app reporting a finished action
+      role: "user" | "app";
+      // actions the editor marked run="now", with the index of the reply they belong to
+      act: (actions: Action[], message: number) => Promise<void>;
+    },
   ) {
     const t = await this.thread(id);
-    // record the author's message right away so it survives a failed turn (not twice on retry)
+    const role = studio?.role ?? "user";
+    // record the message right away so it survives a failed turn (not twice on retry)
     const last = t.messages.at(-1);
-    if (!(last?.role === "user" && last.text === text))
+    if (!(last?.role === role && last.text === text))
       await this.save({
         ...t,
-        messages: [
-          ...t.messages,
-          { role: "user", text, at: new Date().toISOString() },
-        ],
+        messages: [...t.messages, { role, text, at: new Date().toISOString() }],
       });
     await runner.enqueue({
       kind: "chat",
@@ -253,6 +258,7 @@ export class Editor {
         await writeFile(join(task.dir, "out", "reply.md"), r.text);
         const filed = docBlocks(r.text);
         if (filed.docs.length && file) await file(filed.docs);
+        const parsed = studio ? parseActions(filed.text) : null;
         const now = await this.thread(id);
         await this.save({
           ...now,
@@ -261,12 +267,18 @@ export class Editor {
             ...now.messages,
             {
               role: "editor",
-              text: file ? filed.text : r.text,
+              text: parsed ? parsed.text : file ? filed.text : r.text,
               at: new Date().toISOString(),
               cost: r.cost,
+              ...(parsed?.actions.length ? { actions: parsed.actions } : {}),
             },
           ],
         });
+        if (studio && parsed) {
+          const now2 = await this.thread(id);
+          const now = parsed.actions.filter((x) => x.run === "now");
+          if (now.length) await studio.act(now, now2.messages.length - 1);
+        }
       },
     });
   }
@@ -279,7 +291,6 @@ export class Editor {
     ask: Ask = runClaude,
   ) {
     const t = await this.thread(id);
-    if (!t.session) throw Error("Talk to the editor first");
     await runner.enqueue({
       kind: "chat",
       label: "pitch|" + id,
@@ -402,7 +413,6 @@ export class Editor {
     get: typeof fetch = fetch,
   ) {
     const t = await this.thread(id);
-    if (!t.session) throw Error("Talk to the editor first");
     await runner.enqueue({
       kind: "chat",
       label: "scan|" + id,

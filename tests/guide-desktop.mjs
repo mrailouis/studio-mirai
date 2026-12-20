@@ -267,7 +267,8 @@ try {
   await page.locator("dialog input").fill("Guide Test");
   await click("Create project");
   const story = page.locator(".storyDesk");
-  // 1. concept: the guide opens first, Proceed waits for a 企画書
+  await story.getByRole("tab", { name: "Steps" }).click();
+  // 1. concept: Proceed waits for a 企画書
   await heading("1. Concept");
   assert.equal(await proceed("World, cast and art style").isDisabled(), true);
   await story

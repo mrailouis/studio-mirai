@@ -14,7 +14,7 @@
     "start": "npm run build && electron .",
     "dev": "vite",
     "test": "vitest run --root . tests/",
-    "e2e": "npm run build && node tests/desktop.mjs && node tests/scene-desktop.mjs && node tests/page-desktop.mjs && node tests/stage-desktop.mjs && node tests/story-desktop.mjs && node tests/guide-desktop.mjs",
+    "e2e": "npm run build && node tests/desktop.mjs && node tests/scene-desktop.mjs && node tests/page-desktop.mjs && node tests/stage-desktop.mjs && node tests/story-desktop.mjs && node tests/guide-desktop.mjs && node tests/studio-desktop.mjs",
     "test:browser": "node tests/browser.mjs",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
     "dist:win": "npm run build && electron-builder --win --publish never"

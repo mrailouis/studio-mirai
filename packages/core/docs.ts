@@ -130,7 +130,7 @@ export function generatedDocs(p: DocInput): Doc[] {
     "Pitch (企画書)",
     pitch
       ? toMarkdown(pitch)
-      : "_Not drafted yet. Talk to the editor in the Concept step, then draft the pitch._",
+      : "Not drafted yet. Talk to the editor in the Concept step, then draft the pitch.",
   );
   const b = p.bible;
   const scaffold = p.threads.find((t) => t.id === "settings")?.scaffold as
@@ -170,6 +170,15 @@ export function generatedDocs(p: DocInput): Doc[] {
             )
             .join("\n")
         : "",
+      // drafted but not yet taken into the project: show the draft itself
+      scaffold && !p.characters.length
+        ? "## Editor's draft (not applied yet)\n\n" +
+          toMarkdown({
+            world: (scaffold as Record<string, unknown>).world,
+            cast: (scaffold as Record<string, unknown>).cast,
+            art: (scaffold as Record<string, unknown>).art,
+          })
+        : "",
       scaffold?.issues?.length
         ? "## Editor's critique\n\n" +
           toMarkdown({ issues: scaffold.issues, strengths: scaffold.strengths })
@@ -204,16 +213,14 @@ export function generatedDocs(p: DocInput): Doc[] {
   add(
     "04 Art style.md",
     "Art style (絵柄)",
-    b.art ? toMarkdown(b.art) : "_Default style._",
+    b.art ? toMarkdown(b.art) : "Default style.",
   );
   const research = p.threads.find((t) => t.id === "route")?.route;
   add(
     "05 Target.md",
     "Target magazine or contest",
     [
-      p.route
-        ? "## Chosen\n\n" + toMarkdown(p.route)
-        : "_No target chosen yet._",
+      p.route ? "## Chosen\n\n" + toMarkdown(p.route) : "No target chosen yet.",
       research ? "## Research\n\n" + toMarkdown(research) : "",
     ]
       .filter(Boolean)
@@ -301,7 +308,7 @@ export function docBlocks(text: string) {
     /<doc\s+title="([^"]{1,120})"\s*>([\s\S]*?)<\/doc>/g,
     (_, title: string, body: string) => {
       docs.push({ title: slug(title), text: body.trim() });
-      return "_(Saved to documents: " + slug(title) + ")_";
+      return "(Saved to documents: " + slug(title) + ")";
     },
   );
   return { docs, text: rest };
