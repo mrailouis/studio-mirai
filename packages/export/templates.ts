@@ -3,6 +3,7 @@ import {
   rgb,
   popGraphicsState,
   type PDFFont,
+  type PDFImage,
   type RGB,
 } from "pdf-lib";
 import { pt, type Paper } from "../core/paper.ts";
@@ -215,9 +216,32 @@ function rounded(
     dash,
   );
 }
-function draw(d: Pen, fonts: Fonts, cmds: Cmd[]) {
+type Picture = { image: PDFImage; w: number; h: number };
+function draw(
+  d: Pen,
+  fonts: Fonts,
+  cmds: Cmd[],
+  pictures: Map<string, Picture> = new Map(),
+) {
   for (const c of cmds) {
-    if (c.kind === "guides") sheetGuides(d, c.paper, 0);
+    if (c.kind === "image") {
+      const pic = pictures.get(pictureKey(c));
+      if (!pic) continue;
+      // contain inside the box, centred
+      const s = Math.min(c.r.w / pic.w, c.r.h / pic.h);
+      const w = pic.w * s,
+        h = pic.h * s;
+      const x = c.r.x + (c.r.w - w) / 2,
+        y = c.r.y + (c.r.h - h) / 2;
+      const a = d.map([x, y + h]),
+        b = d.map([x + w, y]);
+      d.page.drawImage(pic.image, {
+        x: a.x,
+        y: a.y,
+        width: b.x - a.x,
+        height: b.y - a.y,
+      });
+    } else if (c.kind === "guides") sheetGuides(d, c.paper, 0);
     else if (c.kind === "rect") {
       if (c.fill) {
         const a = d.map([c.r.x, c.r.y + c.r.h]),
@@ -270,6 +294,76 @@ function draw(d: Pen, fonts: Fonts, cmds: Cmd[]) {
       );
     else stamp(d, fonts, c.centre, c.size, c.text);
   }
+}
+const pictureKey = (c: Extract<Cmd, { kind: "image" }>) =>
+  c.key +
+  (c.crop ? "@" + [c.crop.x, c.crop.y, c.crop.w, c.crop.h].join(",") : "");
+/**
+ * Filled studio sheets (character sheets, name sheets …) as one PDF at true size.
+ * `images` maps the keys used in image commands to PNG/JPEG bytes.
+ */
+export async function printSheets(
+  sheets: { title: Bi; cmds: Cmd[] }[],
+  paper: Paper,
+  images: Record<string, Uint8Array>,
+  docTitle: string,
+) {
+  const { doc, entries, font } = await document(
+    paper.sheet,
+    { kind: "true" },
+    sheets.length,
+  );
+  const fonts: Fonts = {
+    body: font,
+    latinBold: await doc.embedFont(StandardFonts.HelveticaBold),
+  };
+  doc.setTitle(docTitle);
+  const pictures = new Map<string, Picture>();
+  const sharp = (await import("sharp")).default;
+  for (const sh of sheets)
+    for (const c of sh.cmds) {
+      if (c.kind !== "image" || pictures.has(pictureKey(c))) continue;
+      const src = images[c.key];
+      if (!src) continue;
+      let img = sharp(src);
+      const m = await img.metadata();
+      if (c.crop) {
+        const left = Math.round(c.crop.x * m.width!),
+          top = Math.round(c.crop.y * m.height!);
+        img = img.extract({
+          left,
+          top,
+          width: Math.max(
+            1,
+            Math.min(m.width! - left, Math.round(c.crop.w * m.width!)),
+          ),
+          height: Math.max(
+            1,
+            Math.min(m.height! - top, Math.round(c.crop.h * m.height!)),
+          ),
+        });
+      }
+      const { data, info } = await img
+        .png()
+        .toBuffer({ resolveWithObject: true });
+      pictures.set(pictureKey(c), {
+        image: await doc.embedPng(data),
+        w: info.width,
+        h: info.height,
+      });
+    }
+  entries.forEach((e, i) => {
+    draw(e.d, fonts, sheets[i].cmds, pictures);
+    write(
+      e.d,
+      fonts.body,
+      "STUDIO MIRAI  |  " + words(sheets[i].title) + "  |  " + paper.name,
+      [6, paper.sheet.h - 3],
+      2.2,
+      colours.blue,
+    );
+  });
+  return doc.save();
 }
 /** Print templates on a paper, one page each, at true size, fitted or tiled. */
 export async function printTemplates(

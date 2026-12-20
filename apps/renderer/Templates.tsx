@@ -151,6 +151,17 @@ export function TemplatePreview({
           </text>
         </g>
       );
+    if (c.kind === "image")
+      return (
+        <rect
+          key={i}
+          x={c.r.x}
+          y={c.r.y}
+          width={c.r.w}
+          height={c.r.h}
+          fill="#eee"
+        />
+      );
     const g = geometry(c.paper);
     return (
       <g key={i} fill="none" stroke="#66bbe0" strokeWidth={0.25}>

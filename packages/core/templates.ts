@@ -32,7 +32,14 @@ export type Cmd =
   | { kind: "seal"; at: [number, number]; size: number }
   | { kind: "wordmark"; at: [number, number]; height: number; colour?: Colour }
   | { kind: "guides"; paper: Paper }
-  | { kind: "stamp"; centre: [number, number]; size: number; text: Bi };
+  | { kind: "stamp"; centre: [number, number]; size: number; text: Bi }
+  // a picture fitted (contain) inside r; crop selects part of the source (fractions 0..1)
+  | {
+      kind: "image";
+      r: Rect;
+      key: string;
+      crop?: { x: number; y: number; w: number; h: number };
+    };
 export const templateIds = [
   "manuscript",
   "slate",
@@ -45,6 +52,9 @@ export const templateIds = [
 export type TemplateId = (typeof templateIds)[number];
 export type Fill = { project?: string; artist?: string; chapter?: string };
 const L = {
+  notes: { ja: "メモ", en: "Notes" },
+  turnaround: { ja: "三面図", en: "Turnaround" },
+  expressions: { ja: "表情", en: "Expressions" },
   project: { ja: "作品名", en: "Project" },
   chapter: { ja: "話", en: "Chapter" },
   page: { ja: "ページ", en: "Page" },
@@ -433,17 +443,29 @@ export function timesheet(p: Paper, f: Fill = {}): Cmd[] {
   }
   return out;
 }
-export function character(p: Paper, f: Fill = {}): Cmd[] {
+/** What fills a character sheet: the character's facts and, optionally, a reference drawing. */
+export type CharacterFill = {
+  name: string;
+  age?: string;
+  height?: string;
+  outfit?: string;
+  notes?: string;
+  // key of a reference sheet image: turnaround above, expressions below
+  image?: string;
+  // where the drawing's turnaround row ends (fraction of its height)
+  split?: number;
+};
+export function character(p: Paper, f: Fill = {}, c?: CharacterFill): Cmd[] {
   const a = area(p);
   const { cmds, y: y0 } = header(a, L.character);
   const out = [...cmds];
   const fh = 11;
   out.push(
     ...fields(a.x, y0, a.w, fh, [
-      [L.name],
+      [L.name, c?.name],
       [L.project, f.project],
-      [L.age],
-      [L.height],
+      [L.age, c?.age],
+      [L.height, c?.height],
     ]),
   );
   // turnaround with 8-head height guides
@@ -451,13 +473,16 @@ export function character(p: Paper, f: Fill = {}): Cmd[] {
     th = (a.h - (ty - a.y)) * 0.5;
   const views = [L.front, L.threeq, L.side, L.backq, L.back];
   const vw = a.w / views.length;
-  views.forEach((v, i) => {
-    out.push(rect({ x: a.x + i * vw, y: ty, w: vw, h: th }, 0.25));
-    out.push(
-      text([a.x + i * vw + vw / 2, ty + th - 2], 2.6, v, "grey", "centre"),
-    );
-  });
-  for (let k = 0; k <= 8; k++) {
+  if (c?.image)
+    out.push(...field({ x: a.x, y: ty, w: a.w, h: th }, L.turnaround));
+  else
+    views.forEach((v, i) => {
+      out.push(rect({ x: a.x + i * vw, y: ty, w: vw, h: th }, 0.25));
+      out.push(
+        text([a.x + i * vw + vw / 2, ty + th - 2], 2.6, v, "grey", "centre"),
+      );
+    });
+  for (let k = 0; k <= 8 && !c?.image; k++) {
     const yy = ty + 4 + ((th - 10) * k) / 8;
     out.push(
       line(
@@ -475,24 +500,78 @@ export function character(p: Paper, f: Fill = {}): Cmd[] {
     eh = (a.y + a.h - ey) * 0.62;
   const ex = [L.neutral, L.happy, L.angry, L.sad, L.surprised, L.shy];
   const ew = (a.w * 0.62) / 3;
-  ex.forEach((e, i) => {
-    const r = {
-      x: a.x + (i % 3) * ew,
-      y: ey + Math.floor(i / 3) * (eh / 2),
-      w: ew,
-      h: eh / 2,
-    };
-    out.push(rect(r), text([r.x + 1.2, r.y + 3.4], 2.6, e, "grey"));
-  });
+  if (c?.image)
+    out.push(...field({ x: a.x, y: ey, w: ew * 3, h: eh }, L.expressions));
+  else
+    ex.forEach((e, i) => {
+      const r = {
+        x: a.x + (i % 3) * ew,
+        y: ey + Math.floor(i / 3) * (eh / 2),
+        w: ew,
+        h: eh / 2,
+      };
+      out.push(rect(r), text([r.x + 1.2, r.y + 3.4], 2.6, e, "grey"));
+    });
   const nx = a.x + a.w * 0.62 + 3;
-  out.push(...field({ x: nx, y: ey, w: a.x + a.w - nx, h: eh }, L.outfit));
-  out.push(
-    ...field(
-      { x: a.x, y: ey + eh + 3, w: a.w, h: a.y + a.h - (ey + eh + 3) },
-      L.colours,
-    ),
-  );
+  const outfitBox = { x: nx, y: ey, w: a.x + a.w - nx, h: eh };
+  const notesBox = {
+    x: a.x,
+    y: ey + eh + 3,
+    w: a.w,
+    h: a.y + a.h - (ey + eh + 3),
+  };
+  out.push(...field(outfitBox, L.outfit));
+  out.push(...field(notesBox, c?.notes ? L.notes : L.colours));
+  if (c?.outfit) out.push(...paragraph(outfitBox, c.outfit, 2.6, 5));
+  if (c?.notes) out.push(...paragraph(notesBox, c.notes, 2.6, 5));
+  if (c?.image) {
+    const split = Math.min(0.85, Math.max(0.3, c.split ?? 0.6));
+    // the reference drawing: turnaround row over the view boxes, expressions over the grid
+    out.push({
+      kind: "image",
+      r: { x: a.x + 1, y: ty + 5, w: a.w - 2, h: th - 6 },
+      key: c.image,
+      crop: { x: 0, y: 0, w: 1, h: split },
+    });
+    out.push({
+      kind: "image",
+      r: { x: a.x + 1, y: ey + 5, w: ew * 3 - 2, h: eh - 6 },
+      key: c.image,
+      crop: { x: 0, y: split, w: 1, h: 1 - split },
+    });
+  }
   return out;
+}
+/** Approximate wrap: CJK glyphs are about one em wide, Latin about half. */
+export function wrapText(value: string, width: number, size: number) {
+  const unit = (ch: string) =>
+    /[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 1 : 0.52;
+  const lines: string[] = [];
+  for (const para of value.split("\n")) {
+    let line = "",
+      w = 0;
+    for (const word of para.split(/(?<=\s)|(?=[\u3000-\u9fff])/)) {
+      const ww = [...word].reduce((n, ch) => n + unit(ch), 0) * size;
+      if (w + ww > width && line.trim()) {
+        lines.push(line.trimEnd());
+        line = word.trimStart();
+        w = [...line].reduce((n, ch) => n + unit(ch), 0) * size;
+      } else {
+        line += word;
+        w += ww;
+      }
+    }
+    lines.push(line.trimEnd());
+  }
+  return lines;
+}
+/** Text set inside a labelled box, below its label, cut to fit. */
+function paragraph(r: Rect, value: string, size: number, top: number): Cmd[] {
+  const lead = size * 1.45;
+  const max = Math.max(0, Math.floor((r.h - top - 1) / lead));
+  return wrapText(value, r.w - 4, size)
+    .slice(0, max)
+    .map((l, i) => text([r.x + 2, r.y + top + size + i * lead], size, l));
 }
 export function pose(p: Paper, f: Fill = {}): Cmd[] {
   const a = area(p);
@@ -534,10 +613,18 @@ export function pose(p: Paper, f: Fill = {}): Cmd[] {
   return out;
 }
 /** Name (ネーム): two spreads per sheet, right page read first, page outlines at manuscript aspect. */
+/** One storyboard page on a name sheet: its number, drawing, or the beat until there is one. */
+export type NamePage = {
+  number: number;
+  image?: string;
+  beat?: string;
+  dialogue?: string[];
+};
 export function nameSheet(
   p: Paper,
   f: Fill = {},
   direction: "rtl" | "ltr" = "rtl",
+  pages?: NamePage[],
 ): Cmd[] {
   const a = area(p);
   const { cmds, y: y0 } = header(a, L.nameSheet);
@@ -563,7 +650,10 @@ export function nameSheet(
     for (let k = 0; k < 2; k++) {
       const right = direction === "rtl" ? k === 0 : k === 1;
       const x = right ? x0 + pageW + 2 : x0;
-      const n = s * 2 + k + 1;
+      const slot = s * 2 + k;
+      const pg = pages?.[slot];
+      const n = pg?.number ?? slot + 1;
+      if (pages && !pg) continue;
       out.push(rect({ x, y, w: pageW, h }, 0.3));
       out.push(
         text(
@@ -574,6 +664,14 @@ export function nameSheet(
           "centre",
         ),
       );
+      if (pg?.image)
+        out.push({
+          kind: "image",
+          r: { x: x + 0.4, y: y + 0.4, w: pageW - 0.8, h: h - 0.8 },
+          key: pg.image,
+        });
+      else if (pg?.beat)
+        out.push(...paragraph({ x, y, w: pageW, h }, pg.beat, 2.4, 2));
     }
     out.push(
       line(
@@ -588,8 +686,21 @@ export function nameSheet(
     const lx = x0 + spreadW + 6;
     if (lx < a.x + a.w - 20) {
       out.push(text([lx, y + 3], 2.6, L.dialogue, "grey"));
-      for (let ly = y + 9; ly < y + h; ly += 7)
+      // this spread's dialogue, right page first in RTL, written on the rules
+      const said = [0, 1]
+        .map((k) => pages?.[s * 2 + k])
+        .flatMap((pg) =>
+          pg?.dialogue?.length
+            ? [L.page.en + " " + pg.number, ...pg.dialogue]
+            : [],
+        )
+        .flatMap((l) => wrapText(l, a.x + a.w - lx - 1, 2.3));
+      let i = 0;
+      for (let ly = y + 9; ly < y + h; ly += 7) {
         out.push(line([lx, ly], [a.x + a.w, ly], 0.1, "grey"));
+        if (said[i]) out.push(text([lx + 0.5, ly - 1.2], 2.3, said[i]));
+        i++;
+      }
     }
   }
   return out;
