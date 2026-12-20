@@ -177,9 +177,9 @@ async function document(
   count: number,
 ) {
   const doc = await PDFDocument.create();
-  doc.setTitle("Studio Mrai print");
-  doc.setCreator("STUDIO MRAI");
-  doc.setProducer("STUDIO MRAI");
+  doc.setTitle("Studio Mirai print");
+  doc.setCreator("STUDIO MIRAI");
+  doc.setProducer("STUDIO MIRAI");
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const out = mode.kind === "fit" ? mode.target.sheet : sheets;
   const s =
@@ -235,7 +235,7 @@ export async function printPage(
     if (foot + 3 < sheet.h) ruler(d, [left, foot]);
     text(
       d,
-      "STUDIO MRAI  |  " +
+      "STUDIO MIRAI  |  " +
         paper.name +
         (n > 1 ? "  |  sheet " + (i + 1) + "/2" : "") +
         "  |  " +
@@ -283,7 +283,7 @@ export async function testSheet(paper: Paper, mode: PrintMode) {
   );
   text(
     d,
-    "STUDIO MRAI  |  " + paper.name + "  |  " + label,
+    "STUDIO MIRAI  |  " + paper.name + "  |  " + label,
     [f.x + 8, f.y + f.h - 6],
     2.6,
   );

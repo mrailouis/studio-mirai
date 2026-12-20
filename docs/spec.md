@@ -1,4 +1,4 @@
-# Studio Mrai · スタジオ未来 — Product & Technical Spec
+# Studio Mirai · スタジオ未来 — Product & Technical Spec
 
 > Status: draft. M0–M2 are built.
 > Sister project with reusable patterns: `../character-studio/` (see its `CONTEXT.md`).
@@ -35,7 +35,7 @@ and Clip Studio Paint as the eventual finishing tool.
    with crop marks, a tool map and a value key; layered PSD for CSP.
 6. **Bilingual everything**: global UI language toggle (EN/JA shipped, architecture for any
    locale) and bilingual labels on printed sheets.
-7. **Studio identity**: Studio Mrai / スタジオ未来 branding on all printed templates.
+7. **Studio identity**: Studio Mirai / スタジオ未来 branding on all printed templates.
 
 ### Scaffolding in v1, full features later
 - Manga planning (series → chapter → page → panel), script / ネーム, character bible,
@@ -46,7 +46,7 @@ and Clip Studio Paint as the eventual finishing tool.
 - CSP integration beyond PSD round-trip.
 
 ### Non-goals (for now)
-- Being a drawing app. The user draws by hand or in CSP; Studio Mrai produces guides,
+- Being a drawing app. The user draws by hand or in CSP; Studio Mirai produces guides,
   plans and paperwork.
 - Cloud sync, multi-user, accounts, publishing.
 - Animation, though the timesheet template and data model leave room for it (and the VTuber
@@ -89,7 +89,7 @@ most ecosystem. Svelte would also work; pick once and don't mix.
 ## 3. Architecture
 
 ```
-studio-mrai/
+studio-mirai/
   apps/
     desktop/            Electron main + preload (windows, menus, IPC, dialogs, updater)
     renderer/           React UI (Vite). Also runs in a browser in dev mode.
@@ -100,7 +100,7 @@ studio-mrai/
     imaging/            sharp-based ops: recolour, align, upscale hooks, tiling, vectorise
     export/             PDF (pdf-lib + fontkit), PSD (ag-psd), PNG, CSV/JSON
     i18n/               Message catalogs (ICU), locale metadata, font map, coverage checks
-    brand/              Studio Mrai logo SVGs, seal, colour tokens, print templates
+    brand/              Studio Mirai logo SVGs, seal, colour tokens, print templates
   tests/                Vitest (unit) + Playwright for Electron (e2e) + fake CLIs
   docs/                 ARCHITECTURE.md, decisions (ADR-style), prompt notes
   docs/spec.md          this file
@@ -229,7 +229,7 @@ preset** (calibration screen: enter the frame sizes, or print a test sheet and a
 - Resolution targets: **600 dpi** for monochrome line work, 1200 dpi for tone-heavy work
   (export option), 350 dpi for colour.
 - Templates draw crop marks (トンボ), centre marks, trim, bleed and basic frame in non-photo
-  blue, plus a Studio Mrai title block (§11).
+  blue, plus a Studio Mirai title block (§11).
 - **Scaling**: B4 → A4 is ×0.816 (297/364; 210/257 = 0.817 would overflow the height by 0.4 mm),
   or ×0.778 with the default 5 mm printer margin. Export always states its scale on the sheet.
 
@@ -326,10 +326,10 @@ is active per project.
 
 ---
 
-## 11. Studio Mrai identity and printed templates
+## 11. Studio Mirai identity and printed templates
 
 ### Identity
-- Wordmark: **STUDIO MRAI** with **スタジオ未来** as the Japanese form; a square red seal
+- Wordmark: **STUDIO MIRAI** with **スタジオ未来** as the Japanese form; a square red seal
   (hanko style) with **未来**. Delivered as SVG in `packages/brand`.
 - Tokens: non-photo blue `#7FC8E8` (approx., tune for printers), ink black `#111`, paper
   cream `#F7F3EA`, seal red `#C8312B`. Fonts: Noto Sans JP / Noto Serif JP (CJK), a Latin
@@ -435,7 +435,7 @@ Each milestone ends with working, tested software.
 | M2 | **Paper & layout** — presets, calibration, layout picker, panel editor, reading direction, panel assignment | A B4 page with 5 panels prints at true size with correct frames |
 | M3 | **Stages** — blue / graphite / ink jobs, materials profile, alignment + onion skin, local recolour, per-stage iteration | One page goes through all 3 stages with drift under threshold |
 | M4 | **Export** — PDF (1:1, fit, tiled, transfer), tool map, value key, layered PSD | PDF opens correctly in Preview/Acrobat; PSD opens in CSP with named layers |
-| M5 | **Studio Mrai identity** — logo, seal, all templates (slate, timesheet, character sheet, name sheet, decals) | Every template prints bilingual at every paper preset |
+| M5 | **Studio Mirai identity** — logo, seal, all templates (slate, timesheet, character sheet, name sheet, decals) | Every template prints bilingual at every paper preset |
 | M6 | **Planning scaffold** — bible, characters, poses, chapter/page/panel model, Claude planner, name thumbnails, board | A premise becomes a paneled chapter plan with name thumbnails |
 | M7 | **Integrations** — Character Studio import, CSP research ADR | — |
 | M8 | **Packaging** — signed and notarised macOS build (dmg), signed Windows installer, auto-update | Installers on both platforms |

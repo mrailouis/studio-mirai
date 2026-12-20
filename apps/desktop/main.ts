@@ -7,13 +7,18 @@ import {
   shell,
 } from "electron";
 import { join } from "node:path";
+import { existsSync, renameSync } from "node:fs";
 import { request, state, job, type State } from "../../packages/core/ipc";
 import jaStrings from "../../packages/i18n/locales/ja.json";
 import enStrings from "../../packages/i18n/locales/en.json";
 let locale = "en";
 const test = process.env.MRAI_TEST_HOME;
-app.setName("Studio Mrai");
-app.setPath("userData", test || join(app.getPath("appData"), "Studio Mrai"));
+app.setName("Studio Mirai");
+const data = join(app.getPath("appData"), "Studio Mirai");
+// Carry settings and recent projects over from the old app name.
+const legacy = join(app.getPath("appData"), "Studio Mrai");
+if (!test && !existsSync(data) && existsSync(legacy)) renameSync(legacy, data);
+app.setPath("userData", test || data);
 if (!app.requestSingleInstanceLock()) app.quit();
 else
   app.whenReady().then(() => {
