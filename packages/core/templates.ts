@@ -855,16 +855,17 @@ export function scriptSheet(
         h: Math.max(1, ...lines.map((l) => l.length)) * lead + 2,
       };
     });
-    const head = 8;
+    const title = wrapText(
+      L.page.en + " " + pg.number + "  " + pg.purpose,
+      a.w - 4,
+      3.2,
+    ).slice(0, 3);
+    const head = 3 + title.length * 4.6;
     const need = head + rows.reduce((n, r) => n + r.h, 0);
     if (y + need > bottom && placed > 0) break;
     out.push(line([a.x, y + head], [a.x + a.w, y + head], 0.4));
-    out.push(
-      text(
-        [a.x + 2, y + 5.6],
-        3.2,
-        L.page.en + " " + pg.number + "  " + pg.purpose,
-      ),
+    title.forEach((l, i) =>
+      out.push(text([a.x + 2, y + 5.6 + i * 4.6], 3.2, l)),
     );
     y += head;
     rows.forEach((r, i) => {
