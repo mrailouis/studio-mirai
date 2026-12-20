@@ -20,7 +20,7 @@ import {
   stageStore,
   DRIFT_LIMIT,
 } from "../packages/core/stages";
-import { align, warp } from "../packages/imaging/align";
+import { align, warp, coversCanvas } from "../packages/imaging/align";
 import * as derive from "../packages/imaging/derive";
 import { Stages, printImages } from "../packages/jobs/stages";
 import { Runner, type Task } from "../packages/jobs/runner";
@@ -103,7 +103,8 @@ test("stage prompts carry tracing, consent and materials", () => {
     backDerive: false,
     hasPrevious: true,
   });
-  expect(ink).toMatch(/Trace directly over previous.png/);
+  expect(ink).toMatch(/previous.png as the composition guide/);
+  expect(ink).toMatch(/Do not ink construction lines/);
   expect(ink).toMatch(/non-nude/);
   expect(ink).toMatch(/recognisable/);
   expect(ink).toMatch(/0\.5 mm fineliner/);
@@ -127,6 +128,12 @@ test("stage prompts carry tracing, consent and materials", () => {
   expect(blue).toMatch(/a close-up from a low angle\. Rain on the roof/);
   expect(blue).toMatch(/portrait/);
   expect(generationSize(180, 90)).toEqual({ w: 1536, h: 768 });
+});
+test("alignment cannot expose a blank strip around full-bleed art", () => {
+  expect(coversCanvas({ s: 1, tx: 0, ty: 0 })).toBe(true);
+  expect(coversCanvas({ s: 0.9, tx: 0, ty: 0 })).toBe(false);
+  expect(coversCanvas({ s: 1, tx: 0, ty: 0.1 })).toBe(false);
+  expect(coversCanvas({ s: 1.2, tx: 0.05, ty: -0.05 })).toBe(true);
 });
 async function drawing(dx = 0, dy = 0, s = 1) {
   const W = 600,

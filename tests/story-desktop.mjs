@@ -266,7 +266,7 @@ try {
     .fill("A shy first-year and the senior who lent her an umbrella.");
   await click("Send");
   await story.locator(".msg.editor").first().waitFor();
-  await click("Draft world + cast");
+  await click("Draft world and cast");
   await story.getByText(/Major · No antagonist/).waitFor();
   await click("Use this world and cast");
   await story.locator(".castBlock").filter({ hasText: "Aoi" }).waitFor();
@@ -352,8 +352,14 @@ try {
     .waitFor();
   await story.getByRole("tab", { name: "Chapters" }).click();
   await click("Preflight");
-  await story.locator(".submitBox .risks li").first().waitFor();
-  assert.match(await story.locator(".submitBox").innerText(), /No final art/);
+  await story
+    .locator(".submitBox:not(.workflowGuide) .risks li")
+    .first()
+    .waitFor();
+  assert.match(
+    await story.locator(".submitBox:not(.workflowGuide)").innerText(),
+    /No final art/,
+  );
   // board
   await story.getByRole("tab", { name: "Board" }).click();
   await story

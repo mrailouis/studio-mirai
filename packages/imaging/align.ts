@@ -105,7 +105,12 @@ function search(
 const range = (a: number, b: number, n: number) =>
   Array.from({ length: n }, (_, i) => a + ((b - a) * i) / (n - 1));
 /** Find the fit of `moving` onto `reference` (same aspect) and the drift that remains. */
-export async function align(reference: Buffer, moving: Buffer, aspect: number) {
+export async function align(
+  reference: Buffer,
+  moving: Buffer,
+  aspect: number,
+  allowFit = true,
+) {
   let fit: Fit = { s: 1, tx: 0, ty: 0 };
   const plan: [number, number[], number][] = [
     [96, range(-0.15, 0.15, 13), 14],
@@ -121,7 +126,7 @@ export async function align(reference: Buffer, moving: Buffer, aspect: number) {
     ]);
     if (!ref.pts.length || !mov.pts.length) return { fit, drift: null };
     const dt = distance(ref);
-    fit = search(dt, ref, mov, fit, scales, shift, w / 10);
+    if (allowFit) fit = search(dt, ref, mov, fit, scales, shift, w / 10);
     last = { ref, mov, dt };
   }
   const { ref, mov, dt } = last!;
@@ -132,6 +137,14 @@ export async function align(reference: Buffer, moving: Buffer, aspect: number) {
     (score(dt, ref, mov, fit, cap) + score(distance(mov), mov, ref, inv, cap)) /
     2;
   return { fit, drift: (100 * mean) / Math.hypot(ref.w, ref.h) };
+}
+/** A transform is safe for full-bleed art only if it covers the whole canvas. */
+export function coversCanvas(f: Fit) {
+  return (
+    f.s >= 1 &&
+    Math.abs(f.tx) <= (f.s - 1) / 2 &&
+    Math.abs(f.ty) <= (f.s - 1) / 2
+  );
 }
 /** Apply a fit to an image of size w × h, filling uncovered canvas with white. */
 export async function warp(input: Buffer, w: number, h: number, f: Fit) {

@@ -91,6 +91,7 @@ function App() {
       recent: [],
       codex: "",
       claude: "",
+      planner: "claude",
       correction: 1,
       printer: { paper: "iso-a4", margin: 5 },
       profiles: [],
@@ -530,6 +531,25 @@ function App() {
             </button>
           </div>
           {legal && <Legal mode={legal} close={() => showLegal("")} />}
+          <label>
+            {t("plannerProvider")}
+            <select
+              value={s.settings.planner}
+              onChange={(e) =>
+                void call({
+                  type: "settings",
+                  value: {
+                    ...s.settings,
+                    planner: e.target.value as "claude" | "codex",
+                  },
+                })
+              }
+            >
+              <option value="claude">Claude CLI</option>
+              <option value="codex">Codex CLI</option>
+            </select>
+          </label>
+          <small>{t("usageUnknown")}</small>
           <small>{t("providers")}</small>
           {(["codex", "claude"] as const).map((k) => {
             const d = s.providers?.[k];
@@ -553,6 +573,19 @@ function App() {
                         )
                       : t("absent")}
                 </p>
+                {k === "codex" &&
+                  d?.usage &&
+                  (d.usage.primary || d.usage.secondary) && (
+                    <p>
+                      {[d.usage.primary, d.usage.secondary]
+                        .filter((w) => w !== null)
+                        .map(
+                          (w) =>
+                            `${Math.round(w.usedPercent)}% ${t("usageUsed")}${w.resetsAt ? " · " + t("usageResets") + " " + new Date(w.resetsAt * 1000).toLocaleString() : ""}`,
+                        )
+                        .join(" / ")}
+                    </p>
+                  )}
                 {desktop && (
                   <label>
                     {t("path")}

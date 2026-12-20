@@ -39,6 +39,7 @@ export const preferences = z.object({
   locale: z.string().regex(/^[a-zA-Z-]{2,20}$/),
   codex: z.string().max(1024),
   claude: z.string().max(1024),
+  planner: z.enum(["claude", "codex"]).default("claude"),
   // Printer scale correction from the calibration test sheet.
   correction: z.number().min(0.9).max(1.1).default(1),
   // What the home printer takes; manuscript pages scale down onto it.
@@ -137,12 +138,14 @@ export const request = z.discriminatedUnion("type", [
     type: z.literal("chapterName"),
     chapter: z.uuid(),
     page: z.string().max(40),
+    medium: z.enum(["blue", "pencil"]).default("pencil"),
   }),
   z.object({ type: z.literal("namePreview"), version: z.uuid() }),
   z.object({ type: z.literal("boardStatus"), chapter: z.uuid() }),
   z.object({
     type: z.enum([
       "editorLoad",
+      "editorHistory",
       "editorPitch",
       "editorScan",
       "pitchApply",
@@ -238,6 +241,7 @@ export const request = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("bibleSave"),
+    premise: z.string().max(50000).optional(),
     themes: z.array(z.string().max(80)).max(30),
     tone: z.string().max(400),
     style: z.string().max(1000),
@@ -282,6 +286,17 @@ const detection = z.object({
   path: z.string().optional(),
   version: z.string().optional(),
   signedIn: z.boolean().optional(),
+  usage: z
+    .object({
+      primary: z
+        .object({ usedPercent: z.number(), resetsAt: z.number().nullable() })
+        .nullable(),
+      secondary: z
+        .object({ usedPercent: z.number(), resetsAt: z.number().nullable() })
+        .nullable(),
+    })
+    .nullable()
+    .optional(),
 });
 export const state = z.object({
   scenes: z.array(scene).optional(),
@@ -303,6 +318,7 @@ export const state = z.object({
     })
     .optional(),
   editor: z.object({ thread, library: z.array(reference) }).optional(),
+  editorHistory: z.array(thread).optional(),
   // per chapter page: panels in its layout and how many have each stage
   board: z
     .record(

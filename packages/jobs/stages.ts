@@ -28,7 +28,7 @@ import type { Runner, Task } from "./runner.ts";
 import type { Scenes } from "./scenes.ts";
 import { markup } from "./scenes.ts";
 import { render } from "./codex.ts";
-import { align, warp } from "../imaging/align.ts";
+import { align, warp, coversCanvas } from "../imaging/align.ts";
 import * as derive from "../imaging/derive.ts";
 export type Context = {
   page: Page;
@@ -224,6 +224,10 @@ export class Stages {
           if (!prev) return { out, drift: null as number | null };
           const ref = await readFile(this.image(r.page, prev.id));
           const { fit, drift } = await align(ref, out, size.w / size.h);
+          if (!coversCanvas(fit)) {
+            const unwarped = await align(ref, out, size.w / size.h, false);
+            return { out, drift: unwarped.drift };
+          }
           return { out: await warp(out, size.w, size.h, fit), drift };
         };
         let best = await once();

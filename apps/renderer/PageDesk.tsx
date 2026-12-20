@@ -1481,7 +1481,13 @@ export function PageDesk(props: Props) {
   const [mode, setMode] = useState<
       "" | "new" | "paper" | "tools" | "templates"
     >(""),
-    [sel, select] = useState("");
+    [sel, select] = useState(
+      () => sessionStorage.getItem(`mirai:page:${s.project?.id}`) ?? "",
+    );
+  useEffect(() => {
+    if (s.project && sel)
+      sessionStorage.setItem(`mirai:page:${s.project.id}`, sel);
+  }, [sel, s.project?.id]);
   const list = s.pages ?? [];
   const current = list.find((p) => p.id === sel) ?? list[0];
   const papers = s.project?.papers ?? [];

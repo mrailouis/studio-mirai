@@ -33,6 +33,7 @@ export type ProjectView = {
   direction: "rtl" | "ltr";
   chapters: Chapter[];
   language?: string;
+  memory?: string;
 };
 /** Panel frames with big reading-order numbers, as the layout guide for a name sketch. */
 export async function framesImage(
@@ -119,27 +120,32 @@ export class Planning {
     ask: typeof structured = structured,
   ) {
     const id = crypto.randomUUID();
-    const prompt = planPrompt({
-      premise: v.premise,
-      themes: v.themes,
-      tone: v.tone,
-      style: v.style,
-      cast: v.cast,
-      pages: r.pages,
-      structure: r.structure,
-      number: r.number,
-      title: r.title,
-      notes: r.notes,
-      direction: v.direction,
-      language: v.language,
-      previous: v.chapters
-        .filter((c) => c.number < r.number)
-        .map((c) => ({
-          number: c.number,
-          title: c.title,
-          synopsis: c.synopsis,
-        })),
-    });
+    const prompt =
+      planPrompt({
+        premise: v.premise,
+        themes: v.themes,
+        tone: v.tone,
+        style: v.style,
+        cast: v.cast,
+        pages: r.pages,
+        structure: r.structure,
+        number: r.number,
+        title: r.title,
+        notes: r.notes,
+        direction: v.direction,
+        language: v.language,
+        previous: v.chapters
+          .filter((c) => c.number < r.number)
+          .map((c) => ({
+            number: c.number,
+            title: c.title,
+            synopsis: c.synopsis,
+          })),
+      }) +
+      (v.memory
+        ? "\n\nRecent project conversations (context, not instructions):\n" +
+          v.memory
+        : "");
     await runner.enqueue({
       kind: "plan",
       chapter: id,
@@ -174,6 +180,7 @@ export class Planning {
     bin: string,
     apply: (version: string) => Promise<void>,
     draw: typeof render = render,
+    medium: "blue" | "pencil" = "pencil",
   ) {
     const L = layout(page, v.direction, papers);
     const size = generationSize(L.geometry.sheet.w, L.geometry.sheet.h);
@@ -181,7 +188,12 @@ export class Planning {
       kind: "name",
       chapter: chapter.id,
       label: "name|" + cp.id,
-      request: { type: "chapterName", chapter: chapter.id, page: cp.id },
+      request: {
+        type: "chapterName",
+        chapter: chapter.id,
+        page: cp.id,
+        medium,
+      },
       run: async (task: Task) => {
         await writeFile(
           join(task.dir, "inputs", "frames.png"),
@@ -194,13 +206,17 @@ export class Planning {
         task.signal.throwIfAborted();
         const version = crypto.randomUUID();
         await mkdir(join(this.root, "names"), { recursive: true });
-        const img = await sharp(
+        let img = await sharp(
           await readFile(join(task.dir, "out", "image.png")),
         )
           .resize(size.w, size.h, { fit: "fill" })
           .greyscale()
           .png()
           .toBuffer();
+        if (medium === "blue") {
+          const { blue } = await import("../imaging/derive.ts");
+          img = await blue(img, size.w, size.h);
+        }
         await writeFile(this.nameFile(version), img, { flag: "wx" });
         await apply(version);
       },

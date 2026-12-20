@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { mkdir, readFile, writeFile, lstat } from "node:fs/promises";
+import { mkdir, readFile, writeFile, lstat, readdir } from "node:fs/promises";
 import atomic from "write-file-atomic";
 import {
   thread,
@@ -175,6 +175,19 @@ export class Editor {
       updated: new Date().toISOString(),
     };
   }
+  /** Conversations belong to the project, independent of CLI sessions. */
+  async conversations(): Promise<Thread[]> {
+    const names = await readdir(join(this.root, "threads")).catch(
+      () => [] as string[],
+    );
+    const threads: Thread[] = [];
+    for (const name of names.sort()) {
+      if (!/^[a-z0-9-]{1,40}\.json$/.test(name)) continue;
+      const id = name.slice(0, -5);
+      threads.push(await this.thread(id));
+    }
+    return threads;
+  }
   async save(t: Thread) {
     await mkdir(join(this.root, "threads"), { recursive: true });
     await atomic(
@@ -302,7 +315,6 @@ export class Editor {
     ask: Ask = runClaude,
   ) {
     const t = await this.thread(id, "settings");
-    if (!t.session) throw Error("Talk to the editor first");
     await runner.enqueue({
       kind: "chat",
       label: "scaffold|" + id,

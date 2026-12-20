@@ -106,7 +106,7 @@ export function stagePrompt(o: {
     "Keep the scene non-nude and free of explicit sexual activity.",
   ];
   const trace =
-    "Trace directly over previous.png: same canvas size, same framing, same positions and proportions. Do not move, add or remove anything.";
+    "Use previous.png as the composition guide: keep the same canvas, framing, positions and proportions. Retain the subject and real scene objects, but omit all temporary drawing guides and annotations.";
   let body: string[];
   if (o.stage === "blue")
     body = [
@@ -118,6 +118,8 @@ export function stagePrompt(o: {
     body = [
       "Draw clean pencils (下描き) over the attached construction.",
       trace,
+      "Do not trace construction: erase perspective rays across the sky, horizon extensions, joint circles, face crosshairs and gesture lines. Only draw lines belonging to actual visible objects.",
+      "Simplify into hand-drawn manga: expressive, economical contours, simplified faces, hair, clothing and background shapes. Avoid photorealism, dense texture and excessive small detail; preserve the person's recognisable features and clothing.",
       "Line pencils only: clean contours with the intended line weight, clothing folds, hair flow, faces and background lines. No tonal shading, no hatching, no smudging. Mark areas meant to be solid black with clearly visible × marks and areas meant for tone or grey with a few light diagonal strokes.",
       "Graphite pencil, grayscale on white.",
       describe(o.assignment, o.poseText),
@@ -133,6 +135,8 @@ export function stagePrompt(o: {
             "Drop the × and diagonal marks; turn them into the fills they stand for.",
           ]
         : [describe(o.assignment, o.poseText)]),
+      "Use a clear, simple hand-drawn manga style with varied pen lines, restrained black fills and sparse detail. Avoid photorealistic rendering, dense stippling and fussy textures. Do not ink construction lines, perspective rays, crosshairs, joint circles or other drawing guides.",
+      "Keep the art edge to edge, without an added white border or blank strip; preserve the framing. Keep each garment clearly identifiable.",
       ...(o.profile
         ? inkRules(o.profile)
         : ["Pure black ink on white with hatching for values."]),

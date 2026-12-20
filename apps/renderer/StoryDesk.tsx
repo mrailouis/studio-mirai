@@ -18,7 +18,7 @@ import {
 } from "../../packages/core/plan";
 import { newPage, layout, bbox, type Page } from "../../packages/core/layout";
 import i18n from "../../packages/i18n";
-import { EditorDesk, ReviewCard } from "./EditorDesk";
+import { EditorDesk, ReviewCard, Markdown } from "./EditorDesk";
 import { plannedPages, type Target } from "../../packages/core/review";
 import { roles } from "../../packages/core/scaffold";
 const t = (k: string, v: Record<string, unknown> = {}) =>
@@ -182,6 +182,7 @@ function PageCard({
 }: Props & { c: Chapter; cp: ChapterPage }) {
   const [open, setOpen] = useState(false);
   const [sketch, setSketch] = useState(true);
+  const [medium, setMedium] = useState<"blue" | "pencil">("pencil");
   const page = s.pages?.find((p) => p.id === cp.layout);
   const name = useName(api, sketch ? cp.names.at(-1) : undefined);
   const running = s.jobs.find(
@@ -233,10 +234,20 @@ function PageCard({
       )}
       <p>{cp.purpose}</p>
       <div className="actions">
+        <label>
+          {t("storyboardMedium")}{" "}
+          <select
+            value={medium}
+            onChange={(e) => setMedium(e.target.value as "blue" | "pencil")}
+          >
+            <option value="pencil">{t("stage_graphite")}</option>
+            <option value="blue">{t("stage_blue")}</option>
+          </select>
+        </label>
         <button
           disabled={busy || !!running}
           onClick={() =>
-            call({ type: "chapterName", chapter: c.id, page: cp.id })
+            call({ type: "chapterName", chapter: c.id, page: cp.id, medium })
           }
         >
           <PenLine />
@@ -384,6 +395,7 @@ function Chapters(props: Props) {
   const { s, call, busy } = props;
   const chapters = s.project?.series.chapters ?? [];
   const [sel, select] = useState("");
+  const [batchMedium, setBatchMedium] = useState<"blue" | "pencil">("pencil");
   const c = chapters.find((x) => x.id === sel) ?? chapters.at(-1);
   const next = (chapters.at(-1)?.number ?? 0) + 1;
   const route = (s.project as { route?: Target } | undefined)?.route;
@@ -480,7 +492,9 @@ function Chapters(props: Props) {
           <Sparkles />
           {planning
             ? t(planning.status) + " · " + planning.progress + "%"
-            : t("planWithClaude")}
+            : t("planWithProvider", {
+                provider: s.settings.planner === "codex" ? "Codex" : "Claude",
+              })}
         </button>
         {failed && !planning && (
           <small role="alert">
@@ -530,6 +544,39 @@ function Chapters(props: Props) {
             </div>
           </div>
           <p>{c.synopsis}</p>
+          <div className="actions">
+            <label>
+              {t("storyboardMedium")}{" "}
+              <select
+                value={batchMedium}
+                onChange={(e) =>
+                  setBatchMedium(e.target.value as "blue" | "pencil")
+                }
+              >
+                <option value="pencil">{t("stage_graphite")}</option>
+                <option value="blue">{t("stage_blue")}</option>
+              </select>
+            </label>
+            <button
+              disabled={busy || !c.pages.some((p) => !p.names.length)}
+              onClick={async () => {
+                for (const p of c.pages.filter((page) => !page.names.length)) {
+                  if (
+                    !(await call({
+                      type: "chapterName",
+                      chapter: c.id,
+                      page: p.id,
+                      medium: batchMedium,
+                    }))
+                  )
+                    break;
+                }
+              }}
+            >
+              {t("drawMissingNames")}
+            </button>
+          </div>
+          <small>{t("drawMissingNamesHint")}</small>
           <div className="actions">
             <button
               disabled={busy || !!plotReviewing}
@@ -650,6 +697,7 @@ function Bible(props: Props) {
   const { s, call, busy, api } = props;
   const p = s.project!;
   const from = () => ({
+    premise: p.bible.premise,
     themes: p.bible.themes.join(", "),
     tone: p.bible.tone,
     style: p.bible.style,
@@ -658,8 +706,21 @@ function Bible(props: Props) {
     rules: p.bible.world.rules.join("\n"),
     characters: p.characters,
   });
-  const [d, set] = useState(from);
+  const bibleDraftKey = `mirai:bible-draft:${p.id}`;
+  const [d, set] = useState<ReturnType<typeof from>>(() => {
+    try {
+      const cached = sessionStorage.getItem(bibleDraftKey);
+      return cached ? { ...from(), ...JSON.parse(cached) } : from();
+    } catch {
+      return from();
+    }
+  });
   const [saved, setSaved] = useState(from);
+  useEffect(() => {
+    if (JSON.stringify(d) !== JSON.stringify(saved))
+      sessionStorage.setItem(bibleDraftKey, JSON.stringify(d));
+    else sessionStorage.removeItem(bibleDraftKey);
+  }, [d, saved, bibleDraftKey]);
   const dirty = JSON.stringify(d) !== JSON.stringify(saved);
   // the scaffold or a finished sheet changed the project: refresh unless mid-edit
   const key = JSON.stringify([p.bible, p.characters]);
@@ -671,6 +732,7 @@ function Bible(props: Props) {
   const save = () =>
     call({
       type: "bibleSave",
+      premise: d.premise,
       themes: d.themes
         .split(",")
         .map((x) => x.trim())
@@ -709,6 +771,16 @@ function Bible(props: Props) {
     <div className="bible">
       <EditorDesk {...props} thread="settings" />
       <h3>{t("bibleTitle")}</h3>
+      <p>{t("bibleHandoffHint")}</p>
+      <label>
+        {t("premise")}
+        <textarea
+          rows={6}
+          value={d.premise}
+          maxLength={50000}
+          onChange={(e) => set({ ...d, premise: e.target.value })}
+        />
+      </label>
       <div className="grid3">
         <label>
           {t("themes")}
@@ -1123,18 +1195,106 @@ function Board({ s, call, busy }: Props) {
     </div>
   );
 }
+function Conversations({ api, s }: Props) {
+  const [threads, setThreads] = useState<NonNullable<State["editorHistory"]>>(
+    [],
+  );
+  useEffect(() => {
+    let live = true;
+    setThreads([]);
+    void api
+      .call({ type: "editorHistory", thread: "concept" })
+      .then((state) => {
+        if (live) setThreads(state.editorHistory ?? []);
+      });
+    return () => {
+      live = false;
+    };
+  }, [
+    api,
+    s.project?.id,
+    s.jobs.filter((j) => j.status === "complete").length,
+  ]);
+  return (
+    <div>
+      <p>{t("historyHint")}</p>
+      {threads.length === 0 && <p>{t("historyEmpty")}</p>}
+      {threads.map((thread) => (
+        <details key={thread.id}>
+          <summary>
+            {thread.id} · {thread.messages.length}
+          </summary>
+          {thread.messages.map((message, i) => (
+            <div className={"msg " + message.role} key={i}>
+              <small>
+                {t(message.role === "user" ? "you" : "editorName")} ·{" "}
+                {new Date(message.at).toLocaleString()}
+              </small>
+              <Markdown text={message.text} />
+            </div>
+          ))}
+        </details>
+      ))}
+    </div>
+  );
+}
 export function StoryDesk(props: Props) {
   const [tab, setTab] = useState<
-    "editor" | "bible" | "route" | "chapters" | "poses" | "board"
-  >("editor");
+    "editor" | "bible" | "route" | "chapters" | "poses" | "board" | "history"
+  >(
+    () =>
+      (sessionStorage.getItem(`mirai:tab:${props.s.project?.id}`) as
+        | "editor"
+        | "bible"
+        | "route"
+        | "chapters"
+        | "poses"
+        | "board"
+        | "history") || "editor",
+  );
+  useEffect(() => {
+    if (props.s.project)
+      sessionStorage.setItem(`mirai:tab:${props.s.project.id}`, tab);
+  }, [tab, props.s.project?.id]);
   if (!props.s.project) return null;
+  const project = props.s.project;
+  const hasPitch = Boolean((project as { pitch?: unknown }).pitch);
+  const guideTab = !hasPitch
+    ? "editor"
+    : !project.characters.length
+      ? "bible"
+      : !project.series.chapters.length ||
+          project.series.chapters.some((c) =>
+            c.pages.some((p) => !p.names.length),
+          )
+        ? "chapters"
+        : "board";
+  const guideText = !hasPitch
+    ? "workflowEditor"
+    : !project.characters.length
+      ? "workflowCast"
+      : !project.series.chapters.length
+        ? "workflowChapter"
+        : project.series.chapters.some((c) =>
+              c.pages.some((p) => !p.names.length),
+            )
+          ? "workflowNames"
+          : "workflowPages";
   return (
     <section className="storyDesk">
       <div className="line divider">
         <h2>{t("planning")}</h2>
         <div className="stageTabs" role="tablist" aria-label={t("planning")}>
           {(
-            ["editor", "bible", "route", "chapters", "poses", "board"] as const
+            [
+              "editor",
+              "bible",
+              "route",
+              "chapters",
+              "poses",
+              "board",
+              "history",
+            ] as const
           ).map((k) => (
             <button
               key={k}
@@ -1147,16 +1307,30 @@ export function StoryDesk(props: Props) {
           ))}
         </div>
       </div>
+      <div className="submitBox workflowGuide">
+        <strong>{t("workflowGuide")}</strong> <span>{t(guideText)} </span>{" "}
+        <button onClick={() => setTab(guideTab)}>{t("tab_" + guideTab)}</button>
+      </div>
       {tab === "editor" ? (
-        <EditorDesk {...props} />
+        <EditorDesk
+          key={props.s.project.id + ":concept"}
+          {...props}
+          onPitchApplied={() => setTab("bible")}
+        />
       ) : tab === "route" ? (
-        <EditorDesk {...props} thread="route" />
+        <EditorDesk
+          key={props.s.project.id + ":route"}
+          {...props}
+          thread="route"
+        />
       ) : tab === "chapters" ? (
         <Chapters {...props} />
       ) : tab === "bible" ? (
-        <Bible {...props} />
+        <Bible key={props.s.project.id} {...props} />
       ) : tab === "poses" ? (
         <Poses {...props} />
+      ) : tab === "history" ? (
+        <Conversations {...props} />
       ) : (
         <Board {...props} />
       )}

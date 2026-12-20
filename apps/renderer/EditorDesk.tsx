@@ -423,10 +423,21 @@ export function EditorDesk({
   call,
   busy,
   thread = "concept",
-}: Props & { thread?: "concept" | "settings" | "route" }) {
+  onPitchApplied,
+}: Props & {
+  thread?: "concept" | "settings" | "route";
+  onPitchApplied?: () => void;
+}) {
   const id = thread;
   const concept = thread === "concept";
-  const [text, write] = useState("");
+  const draftKey = `mirai:chat:${s.project?.id}:${id}`;
+  const [text, write] = useState(() => sessionStorage.getItem(draftKey) ?? "");
+  useEffect(() => {
+    write(sessionStorage.getItem(draftKey) ?? "");
+  }, [draftKey]);
+  useEffect(() => {
+    sessionStorage.setItem(draftKey, text);
+  }, [draftKey, text]);
   const ed = s.editor?.thread.id === id ? s.editor : undefined;
   const jobs = s.jobs.filter((j) => j.label?.endsWith("|" + id));
   const running = jobs.find((j) => ["queued", "running"].includes(j.status));
@@ -435,16 +446,34 @@ export function EditorDesk({
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     void call({ type: "editorLoad", thread: id });
-  }, [done]);
+  }, [done, id, s.project?.id]);
   const partial = running?.partial;
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: "nearest" });
-  }, [ed?.thread.messages.length, partial?.length]);
+
   const messages = ed?.thread.messages ?? [];
   const kind = running?.label?.split("|")[0];
   return (
     <div className="editorDesk">
       <div className="chat">
+        <div className="actions" role="group" aria-label={t("plannerProvider")}>
+          <span>{t("plannerProvider")}</span>
+          {(["claude", "codex"] as const).map((provider) => (
+            <button
+              key={provider}
+              type="button"
+              aria-pressed={s.settings.planner === provider}
+              disabled={busy || !!running}
+              className={s.settings.planner === provider ? "primary" : ""}
+              onClick={() =>
+                void call({
+                  type: "settings",
+                  value: { ...s.settings, planner: provider },
+                })
+              }
+            >
+              {provider === "claude" ? "Claude" : "Codex"}
+            </button>
+          ))}
+        </div>
         <p className="chatIntro">
           {t(
             concept
@@ -563,7 +592,7 @@ export function EditorDesk({
             ) : (
               <button
                 type="button"
-                disabled={busy || !!running || !ed?.thread.session}
+                disabled={busy || !!running}
                 onClick={() => call({ type: "editorScaffold", thread: id })}
               >
                 <FileText />
@@ -603,7 +632,10 @@ export function EditorDesk({
           <PitchCard
             p={ed.thread.pitch}
             busy={busy}
-            apply={() => call({ type: "pitchApply", thread: id })}
+            apply={async () => {
+              if (await call({ type: "pitchApply", thread: id }))
+                onPitchApplied?.();
+            }}
           />
         ) : (
           <p className="emptyStage">{t("noPitchYet")}</p>
