@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.mrai/
+.DS_Store
+*.log
+CLAUDE.md
+AGENTS.md

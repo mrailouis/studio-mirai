@@ -1,0 +1,315 @@
+import { join, basename } from "node:path";
+import { readFile, mkdir, lstat } from "node:fs/promises";
+import atomic from "write-file-atomic";
+import { createProject, migrate } from "../../packages/core/project.ts";
+import {
+  settings,
+  request,
+  type State,
+  type Job,
+} from "../../packages/core/ipc.ts";
+import { Runner } from "../../packages/jobs/runner.ts";
+import { detect } from "../../packages/jobs/detect.ts";
+import { generation } from "../../packages/core/scene.ts";
+import { Scenes } from "../../packages/jobs/scenes.ts";
+import { Pages } from "../../packages/jobs/pages.ts";
+import { presets } from "../../packages/core/paper.ts";
+export function service(
+  home: string,
+  emit: (j: Job) => void,
+  browser = false,
+  modelPath = join(process.cwd(), "packages/imaging/models/u2netp.onnx"),
+) {
+  const file = join(home, "settings.json");
+  const s: State = {
+    settings: {
+      locale: "en",
+      codex: "",
+      claude: "",
+      recent: [],
+      correction: 1,
+      printer: { paper: "iso-a4", margin: 5 },
+    },
+    jobs: [],
+  };
+  let scenes: Scenes | undefined, pages: Pages | undefined;
+  let runner: Runner | undefined,
+    original = "",
+    loaded = false;
+  const persist = async (value: State["settings"]) => {
+    await atomic(file, JSON.stringify(value));
+    s.settings = value;
+  };
+  async function handle(input: unknown, selected?: string): Promise<State> {
+    try {
+      if (!loaded) {
+        await mkdir(home, { recursive: true });
+        try {
+          s.settings = settings.parse(JSON.parse(await readFile(file, "utf8")));
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+        }
+        loaded = true;
+      }
+      const r = request.parse(input);
+      delete s.exported;
+      const writeProject = async (next: unknown) => {
+        const path = join(s.folder!, "project.json");
+        if ((await readFile(path, "utf8")) !== original) return false;
+        const value = migrate(next),
+          data = JSON.stringify(value, null, 2);
+        await atomic(path, data);
+        original = data;
+        s.project = value;
+        return true;
+      };
+      if (
+        r.type === "pageCreate" ||
+        r.type === "pageSave" ||
+        r.type === "pageDelete" ||
+        r.type === "pagePrint" ||
+        r.type === "paperSave" ||
+        r.type === "paperDelete" ||
+        r.type === "testPrint"
+      ) {
+        if (!pages || !s.project || !s.folder)
+          return { ...s, error: "invalid" };
+        const papers = s.project.papers;
+        const known = (id: string) =>
+          [...presets, ...papers].some((p) => p.id === id);
+        if (r.type === "pageCreate") {
+          if (!known(r.paper)) return { ...s, error: "invalid" };
+          await pages.create(r.template, r.paper, r.title);
+        } else if (r.type === "pageSave") {
+          if (!known(r.page.paper)) return { ...s, error: "invalid" };
+          await pages.save(r.page);
+        } else if (r.type === "pageDelete") await pages.remove(r.id);
+        else if (r.type === "pagePrint") {
+          if (!known(r.target)) return { ...s, error: "invalid" };
+          s.exported = await pages.print(
+            r.id,
+            s.project.direction,
+            papers,
+            r.mode,
+            r.target,
+            s.settings.correction,
+            s.settings.printer.margin,
+          );
+        } else if (r.type === "testPrint") {
+          s.exported = await pages.test(
+            s.settings.printer.paper,
+            papers,
+            s.settings.correction,
+          );
+        } else {
+          if (
+            presets.some(
+              (p) => p.id === (r.type === "paperSave" ? r.paper.id : r.id),
+            )
+          )
+            return { ...s, error: "invalid" };
+          const next =
+            r.type === "paperSave"
+              ? [
+                  ...papers.filter((p) => p.id !== r.paper.id),
+                  { ...r.paper, custom: true },
+                ]
+              : papers.filter((p) => p.id !== r.id);
+          if (
+            r.type === "paperDelete" &&
+            pages.all.some((p) => p.paper === r.id)
+          )
+            return { ...s, error: "busy" };
+          if (!(await writeProject({ ...s.project, papers: next })))
+            return { ...s, error: "conflict" };
+        }
+        s.pages = pages.all;
+        return s;
+      }
+      if (
+        r.type === "sceneCreate" ||
+        r.type === "sceneGenerate" ||
+        r.type === "sceneApprove" ||
+        r.type === "sceneStar" ||
+        r.type === "scenePreview"
+      ) {
+        if (!scenes || !runner) return { ...s, error: "invalid" };
+        if (r.type === "sceneCreate") await scenes.create(r);
+        else if (r.type === "scenePreview")
+          return {
+            ...s,
+            preview: await scenes.preview(r.scene, r.asset, r.segment),
+          };
+        else if (runner.pending.size) return { ...s, error: "busy" };
+        else if (r.type === "sceneGenerate")
+          await scenes.generate(r, runner, s.settings.codex);
+        else {
+          const sc = scenes.get(r.scene);
+          if (!sc.versions.some((v) => v.id === r.version))
+            return { ...s, error: "invalid" };
+          await scenes.update(
+            r.type === "sceneApprove"
+              ? { ...sc, approved: r.version }
+              : {
+                  ...sc,
+                  versions: sc.versions.map((v) =>
+                    v.id === r.version ? { ...v, star: !v.star } : v,
+                  ),
+                },
+          );
+        }
+      } else if (r.type === "settings") {
+        if (browser && (r.value.codex || r.value.claude))
+          return { ...s, error: "invalid" };
+        await persist({ ...s.settings, ...r.value });
+      } else if (r.type === "detect") {
+        const [codex, claude] = await Promise.all([
+          detect("codex", s.settings.codex),
+          detect("claude", s.settings.claude),
+        ]);
+        s.providers = { codex, claude };
+      } else if (r.type === "save" && s.project && s.folder) {
+        const path = join(s.folder, "project.json");
+        if ((await readFile(path, "utf8")) !== original)
+          return { ...s, error: "conflict" };
+        const next = migrate({
+          ...s.project,
+          name: r.name,
+          direction: r.direction,
+          bible: { ...s.project.bible, premise: r.premise },
+        });
+        const data = JSON.stringify(next, null, 2);
+        await atomic(path, data);
+        original = data;
+        s.project = next;
+      } else if (r.type === "run" || r.type === "retry") {
+        const previous =
+          r.type === "retry" ? s.jobs.find((j) => j.id === r.id) : undefined;
+        if (
+          r.type === "retry" &&
+          (!previous ||
+            !["failed", "interrupted", "cancelled"].includes(previous.status))
+        )
+          return { ...s, error: "invalid" };
+        if (previous?.scene && runner && scenes && s.folder) {
+          if (runner.pending.size) return { ...s, error: "busy" };
+          const saved = generation.parse(
+            JSON.parse(
+              await readFile(
+                join(
+                  s.folder,
+                  "jobs",
+                  previous.time + "-scene-" + previous.id,
+                  "request.json",
+                ),
+                "utf8",
+              ),
+            ),
+          );
+          await scenes.generate(saved, runner, s.settings.codex);
+          return s;
+        }
+        if (runner && runner.pending.size < 20) await runner.enqueue();
+        else return { ...s, error: "busy" };
+      } else if (r.type === "cancel") {
+        runner?.pending.get(r.id)?.abort();
+      } else if (r.type !== "load") {
+        if (runner?.pending.size) return { ...s, error: "busy" };
+        if (r.type === "close") {
+          scenes = undefined;
+          pages = undefined;
+          delete s.scenes;
+          delete s.pages;
+          runner = undefined;
+          delete s.folder;
+          delete s.project;
+          s.jobs = [];
+          return s;
+        }
+        const folder =
+          r.type === "recent"
+            ? s.settings.recent[r.index]
+            : browser && r.type === "create"
+              ? join(home, r.name + ".mrai")
+              : selected;
+        if (!folder) return s;
+        if (!basename(folder).endsWith(".mrai"))
+          return { ...s, error: "invalid" };
+        const path = join(folder, "project.json");
+        if (r.type === "create") {
+          await mkdir(folder);
+          await Promise.all(
+            [
+              "bible/characters",
+              "bible/locations",
+              "pages",
+              "scenes",
+              "poses",
+              "exports",
+              "jobs",
+            ].map((d) => mkdir(join(folder, d), { recursive: true })),
+          );
+          await atomic(
+            path,
+            JSON.stringify(
+              createProject(r.name, s.settings.locale, crypto.randomUUID()),
+              null,
+              2,
+            ),
+          );
+        }
+        if (!(await lstat(path)).isFile()) return { ...s, error: "invalid" };
+        const data = await readFile(path, "utf8"),
+          project = migrate(JSON.parse(data));
+        const jobs = join(folder, "jobs");
+        if ((await lstat(jobs).catch(() => null))?.isSymbolicLink())
+          return { ...s, error: "invalid" };
+        const next = new Runner(jobs, emit);
+        await next.restore();
+        await persist({
+          ...s.settings,
+          recent: [
+            folder,
+            ...s.settings.recent.filter((f) => f !== folder),
+          ].slice(0, 8),
+        });
+        const collection = new Scenes(join(folder, "scenes"), modelPath);
+        await collection.restore();
+        const sheets = new Pages(
+          join(folder, "pages"),
+          join(folder, "exports"),
+        );
+        await sheets.restore();
+        pages = sheets;
+        s.pages = sheets.all;
+        scenes = collection;
+        s.scenes = collection.all;
+        runner = next;
+        original = data;
+        Object.assign(s, { folder, project, jobs: runner.history });
+      }
+      return s;
+    } catch (e) {
+      return {
+        ...s,
+        error:
+          (e as any).code === "EEXIST"
+            ? "exists"
+            : e instanceof SyntaxError || (e as Error).name === "ZodError"
+              ? "invalid"
+              : "failure",
+      };
+    }
+  }
+  let tail = Promise.resolve();
+  return (input: unknown, selected?: string) => {
+    const result = tail
+      .then(() => handle(input, selected))
+      .then((v) => structuredClone(v));
+    tail = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  };
+}

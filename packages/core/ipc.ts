@@ -1,0 +1,94 @@
+import { z } from "zod";
+import { name, project } from "./project.ts";
+import { sceneCommands, scene } from "./scene.ts";
+import { page } from "./layout.ts";
+import { paper } from "./paper.ts";
+const paperId = z.string().regex(/^[a-z0-9-]{1,40}$/);
+export const preferences = z.object({
+  locale: z.string().regex(/^[a-zA-Z-]{2,20}$/),
+  codex: z.string().max(1024),
+  claude: z.string().max(1024),
+  // Printer scale correction from the calibration test sheet.
+  correction: z.number().min(0.9).max(1.1).default(1),
+  // What the home printer takes; manuscript pages scale down onto it.
+  printer: z
+    .object({
+      paper: z.enum(["iso-a4", "us-letter", "us-legal"]),
+      margin: z.number().min(0).max(20),
+    })
+    .default({ paper: "iso-a4", margin: 5 }),
+});
+export const settings = preferences.extend({ recent: z.array(z.string()) });
+export const request = z.discriminatedUnion("type", [
+  ...sceneCommands,
+  z.object({ type: z.enum(["load", "open", "close", "run", "detect"]) }),
+  z.object({ type: z.literal("create"), name }),
+  z.object({ type: z.literal("recent"), index: z.int().nonnegative() }),
+  z.object({
+    type: z.literal("save"),
+    name,
+    premise: z.string().max(50000),
+    direction: z.enum(["rtl", "ltr"]),
+  }),
+  z.object({ type: z.literal("settings"), value: preferences }),
+  z.object({ type: z.enum(["cancel", "retry"]), id: z.uuid() }),
+  z.object({
+    type: z.literal("pageCreate"),
+    template: z.string().max(40),
+    paper: paperId,
+    title: z.string().trim().max(120),
+  }),
+  z.object({ type: z.literal("pageSave"), page }),
+  z.object({ type: z.literal("pageDelete"), id: z.uuid() }),
+  z.object({
+    type: z.literal("pagePrint"),
+    id: z.uuid(),
+    mode: z.enum(["true", "fit"]),
+    target: paperId,
+  }),
+  z.object({ type: z.literal("paperSave"), paper }),
+  z.object({ type: z.literal("paperDelete"), id: paperId }),
+  z.object({ type: z.literal("testPrint") }),
+]);
+export const job = z.object({
+  id: z.uuid(),
+  time: z.number(),
+  progress: z.number(),
+  status: z.enum([
+    "queued",
+    "running",
+    "complete",
+    "cancelled",
+    "failed",
+    "interrupted",
+  ]),
+  scene: z.uuid().optional(),
+  detail: z.string().optional(),
+  reason: z.enum(["missing", "timeout", "failure", "refused"]).optional(),
+});
+const detection = z.object({
+  path: z.string().optional(),
+  version: z.string().optional(),
+  signedIn: z.boolean().optional(),
+});
+export const state = z.object({
+  scenes: z.array(scene).optional(),
+  pages: z.array(page).optional(),
+  exported: z.string().optional(),
+  preview: z.string().optional(),
+  settings,
+  folder: z.string().optional(),
+  project: project.optional(),
+  jobs: z.array(job),
+  providers: z.object({ codex: detection, claude: detection }).optional(),
+  error: z
+    .enum(["invalid", "exists", "failure", "busy", "conflict"])
+    .optional(),
+});
+export type Job = z.infer<typeof job>;
+export type Request = z.infer<typeof request>;
+export type State = z.infer<typeof state>;
+export interface Bridge {
+  call: (value: Request) => Promise<State>;
+  listen: (fn: (value: Job) => void) => () => void;
+}

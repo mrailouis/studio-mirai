@@ -1,0 +1,48 @@
+{
+  "name": "studio-mirai",
+  "version": "0.2.0",
+  "license": "BSD-3-Clause",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.cjs",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "tsc --noEmit && node build.mjs && vite build",
+    "start": "npm run build && electron .",
+    "dev": "vite",
+    "test": "vitest run --root . tests/",
+    "e2e": "npm run build && node tests/desktop.mjs && node tests/scene-desktop.mjs && node tests/page-desktop.mjs",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "i18next": "^27.2.15",
+    "i18next-icu": "^2.7.1",
+    "intl-messageformat": "^12.2.2",
+    "lucide-react": "^1.94.0",
+    "onnxruntime-node": "^1.23.2",
+    "pdf-lib": "^1.17.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "which": "^7.0.0",
+    "write-file-atomic": "^8.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/which": "^3.0.5",
+    "@types/write-file-atomic": "^4.0.3",
+    "electron": "^44.6.0",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

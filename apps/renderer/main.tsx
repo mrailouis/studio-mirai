@@ -1,0 +1,527 @@
+import { useEffect, useState, useRef, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Settings,
+  Plus,
+  FolderOpen,
+  Folder,
+  ArrowUpRight,
+  ArrowLeft,
+  X,
+  Play,
+  HardDrive,
+  Check,
+  Layers,
+} from "lucide-react";
+import {
+  state,
+  job,
+  type Bridge,
+  type Request,
+  type State,
+} from "../../packages/core/ipc";
+import { name } from "../../packages/core/project";
+import i18n, { locales } from "../../packages/i18n";
+import { Landscape } from "../../packages/brand/Landscape";
+import "./style.css";
+import { SceneDesk } from "./SceneDesk";
+import { PageDesk } from "./PageDesk";
+
+const desktop = (window as Window & { studio?: Bridge }).studio;
+const api: Bridge = desktop ?? {
+  async call(input) {
+    return (
+      await fetch("/api/call", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      })
+    ).json();
+  },
+  listen(fn) {
+    const events = new EventSource("/api/events");
+    events.onmessage = (e) => fn(job.parse(JSON.parse(e.data)));
+    return () => events.close();
+  },
+};
+function Modal({
+  title,
+  close,
+  children,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog ref={ref} onCancel={close} aria-label={title}>
+      <div className="line">
+        <h2>{title}</h2>
+        <button className="icon" onClick={close} aria-label={i18n.t("close")}>
+          <X />
+        </button>
+      </div>
+      {children}
+    </dialog>
+  );
+}
+// HTTP replies and streamed events can arrive out of order.
+type Job = State["jobs"][number];
+function newer(previous: Job | undefined, incoming: Job) {
+  if (!previous) return incoming;
+  if (!["queued", "running"].includes(previous.status)) return previous;
+  if (
+    incoming.status === "queued" ||
+    (incoming.status === "running" && previous.progress > incoming.progress)
+  )
+    return previous;
+  return incoming;
+}
+function App() {
+  const [s, set] = useState<State>({
+    settings: {
+      locale: "en",
+      recent: [],
+      codex: "",
+      claude: "",
+      correction: 1,
+      printer: { paper: "iso-a4", margin: 5 },
+    },
+    jobs: [],
+  });
+  const [modal, show] = useState(""),
+    [error, warn] = useState(""),
+    [busy, lock] = useState(false);
+  const [title, type] = useState(""),
+    [paths, edit] = useState({ codex: "", claude: "" });
+  const [draft, write] = useState({
+    name: "",
+    premise: "",
+    direction: "rtl" as "rtl" | "ltr",
+  });
+  const p = s.project,
+    lang = s.settings.locale,
+    t = (key: string) => i18n.t(key);
+  const dirty =
+    p &&
+    (p.name !== draft.name ||
+      p.direction !== draft.direction ||
+      p.bible.premise !== draft.premise);
+  const close = () => {
+    show("");
+    warn("");
+  };
+  async function call(input: Request) {
+    warn("");
+    lock(true);
+    try {
+      const next = state.parse(await api.call(input));
+      if (next.error) {
+        warn(next.error);
+        return false;
+      }
+      const locale = next.settings.locale;
+      if (locale !== i18n.language) await i18n.changeLanguage(locale);
+      document.documentElement.lang = locale;
+      document.documentElement.dir = i18n.dir(locale);
+      if (
+        next.project &&
+        (next.folder !== s.folder ||
+          input.type === "save" ||
+          input.type === "load")
+      )
+        write({
+          name: next.project.name,
+          premise: next.project.bible.premise,
+          direction: next.project.direction,
+        });
+      set((old) => {
+        const byId = new Map(old.jobs.map((j) => [j.id, j]));
+        return {
+          ...next,
+          jobs: next.jobs.map((j) => newer(byId.get(j.id), j)),
+        };
+      });
+      return true;
+    } catch {
+      warn("failure");
+      return false;
+    } finally {
+      lock(false);
+    }
+  }
+  useEffect(() => {
+    const stop = api.listen((value) => {
+      const item = job.parse(value);
+      if (item.scene && item.status === "complete") {
+        void api
+          .call({ type: "load" })
+          .then((result) =>
+            set((old) =>
+              old.folder === result.folder
+                ? { ...old, scenes: result.scenes }
+                : old,
+            ),
+          )
+          .catch(() => warn("failure"));
+      }
+      set((old) => ({
+        ...old,
+        jobs: old.jobs.map((j) => (j.id === item.id ? newer(j, item) : j)),
+      }));
+    });
+    void call({ type: "load" });
+    return stop;
+  }, []);
+  useEffect(() => {
+    const guard = (e: BeforeUnloadEvent) => {
+      if (dirty) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [dirty]);
+  const alert = error && <p role="alert">{t(error)}</p>;
+  return (
+    <>
+      <header>
+        <div className="logo">
+          <b>{t("seal")}</b>
+          <strong>{t("brand")}</strong>
+          <span>{t("jp")}</span>
+        </div>
+        <select
+          className="language"
+          aria-label={t("language")}
+          value={lang}
+          disabled={busy}
+          onChange={(e) =>
+            call({
+              type: "settings",
+              value: { ...s.settings, locale: e.target.value },
+            })
+          }
+        >
+          {locales.map((l) => (
+            <option key={l} value={l}>
+              {new Intl.DisplayNames([l], { type: "language" }).of(l)}
+            </option>
+          ))}
+        </select>
+        <button
+          className="icon"
+          aria-label={t("settings")}
+          title={t("settings")}
+          disabled={busy}
+          onClick={() => {
+            edit({ codex: s.settings.codex, claude: s.settings.claude });
+            show("settings");
+            call({ type: "detect" });
+          }}
+        >
+          <Settings />
+        </button>
+      </header>
+      <main>
+        {!modal && alert}
+        {!p ? (
+          <>
+            <section className="hero">
+              <Landscape />
+              <div className="copy">
+                <small>{t("studio")}</small>
+                <h1>{t("home")}</h1>
+                <p>{t("intro")}</p>
+                <div className="actions">
+                  <button
+                    className="primary"
+                    disabled={busy}
+                    onClick={() => {
+                      type("");
+                      warn("");
+                      show("new");
+                    }}
+                  >
+                    <Plus />
+                    {t("new")}
+                  </button>
+                  {desktop && (
+                    <button
+                      disabled={busy}
+                      onClick={() => call({ type: "open" })}
+                    >
+                      <FolderOpen />
+                      {t("open")}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+            <div className="line divider">
+              <h2>{t("recent")}</h2>
+              <code>{String(s.settings.recent.length).padStart(2, "0")}</code>
+            </div>
+            {s.settings.recent.map((folder, index) => (
+              <button
+                key={folder}
+                className="recent"
+                disabled={busy}
+                onClick={() => call({ type: "recent", index })}
+              >
+                <Folder />
+                <div>
+                  <strong>{folder.split(/[\\/]/).pop()?.slice(0, -5)}</strong>
+                  <p>{folder}</p>
+                </div>
+                <ArrowUpRight />
+              </button>
+            ))}
+            {!s.settings.recent.length && (
+              <div className="empty">
+                <FolderOpen />
+                <strong>{t("empty")}</strong>
+                <p>{t("emptyHint")}</p>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <button
+              className="back"
+              disabled={busy}
+              onClick={() => {
+                if (!dirty || confirm(t("discard"))) call({ type: "close" });
+              }}
+            >
+              <ArrowLeft />
+              {t("desk")}
+            </button>
+            <h1>{p.name}</h1>
+            <p>{s.folder}</p>
+            <SceneDesk key={p.id} api={api} s={s} call={call} busy={busy} />
+            <PageDesk
+              key={"pages-" + p.id}
+              api={api}
+              s={s}
+              call={call}
+              busy={busy}
+            />
+            <div className="columns">
+              <section>
+                <div className="line divider">
+                  <h2>{t("story")}</h2>
+                  <span>{t(dirty ? "unsaved" : "saved")}</span>
+                </div>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    await call({ type: "save", ...draft });
+                  }}
+                >
+                  <label>
+                    {t("name")}
+                    <input
+                      required
+                      maxLength={100}
+                      disabled={busy}
+                      value={draft.name}
+                      onChange={(e) =>
+                        write({ ...draft, name: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label>
+                    {t("direction")}
+                    <select
+                      value={draft.direction}
+                      disabled={busy}
+                      onChange={() =>
+                        write({
+                          ...draft,
+                          direction: draft.direction === "rtl" ? "ltr" : "rtl",
+                        })
+                      }
+                    >
+                      <option value="rtl">{t("rtl")}</option>
+                      <option value="ltr">{t("ltr")}</option>
+                    </select>
+                  </label>
+                  <label>
+                    {t("premise")}
+                    <textarea
+                      rows={6}
+                      maxLength={50000}
+                      disabled={busy}
+                      placeholder={t("placeholder")}
+                      value={draft.premise}
+                      onChange={(e) =>
+                        write({ ...draft, premise: e.target.value })
+                      }
+                    />
+                  </label>
+                  <button disabled={!dirty || busy} className="primary">
+                    <Check />
+                    {t("save")}
+                  </button>
+                </form>
+              </section>
+              <section>
+                <div className="line divider">
+                  <h2>{t("jobs")}</h2>
+                  <Layers />
+                </div>
+                <p>{t("offline")}</p>
+                <button disabled={busy} onClick={() => call({ type: "run" })}>
+                  <Play />
+                  {t("run")}
+                </button>
+                {!s.jobs.length && <div className="empty">{t("noJobs")}</div>}
+                {s.jobs.map((j) => {
+                  const active = ["queued", "running"].includes(j.status);
+                  return (
+                    <article key={j.id}>
+                      <div className="line">
+                        <strong>{t(j.scene ? "scenes" : "proof")}</strong>
+                        <span role="status">
+                          {t(j.status)} · {j.progress}%
+                        </span>
+                      </div>
+                      <progress
+                        aria-label={t("proof")}
+                        max="100"
+                        value={j.progress}
+                      />
+                      <div className="line">
+                        <span>
+                          {new Date(j.time).toLocaleString(lang)}{" "}
+                          {j.reason && t(j.reason)}
+                        </span>
+                        {j.status !== "complete" && (
+                          <button
+                            disabled={busy}
+                            onClick={() =>
+                              call({
+                                type: active ? "cancel" : "retry",
+                                id: j.id,
+                              })
+                            }
+                          >
+                            {t(active ? "cancel" : "retry")}
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </section>
+            </div>
+          </>
+        )}
+        <footer>
+          <HardDrive />
+          {t(desktop ? "local" : "dev")}
+        </footer>
+      </main>
+      {modal === "new" && (
+        <Modal title={t("new")} close={close}>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (await call({ type: "create", name: title })) close();
+            }}
+          >
+            <label>
+              {t("name")}
+              <input
+                autoFocus
+                required
+                value={title}
+                maxLength={100}
+                onChange={(e) => type(e.target.value)}
+              />
+            </label>
+            <p>
+              {t(
+                title && !name.safeParse(title).success
+                  ? "invalidName"
+                  : desktop
+                    ? "location"
+                    : "dev",
+              )}
+            </p>
+            {alert}
+            <button
+              className="primary"
+              disabled={busy || !name.safeParse(title).success}
+            >
+              {t("create")}
+            </button>
+          </form>
+        </Modal>
+      )}
+      {modal === "settings" && (
+        <Modal title={t("settings")} close={close}>
+          <small>{t("providers")}</small>
+          {(["codex", "claude"] as const).map((k) => {
+            const d = s.providers?.[k];
+            return (
+              <article key={k}>
+                <strong>
+                  {t(k)} · {t(k === "codex" ? "draw" : "plan")}
+                </strong>
+                <p>
+                  {busy
+                    ? t("checking")
+                    : d?.version
+                      ? d.version +
+                        " · " +
+                        t(
+                          d.signedIn === undefined
+                            ? "unknown"
+                            : d.signedIn
+                              ? "yes"
+                              : "no",
+                        )
+                      : t("absent")}
+                </p>
+                {desktop && (
+                  <label>
+                    {t("path")}
+                    <input
+                      value={paths[k]}
+                      placeholder={d?.path || t("auto")}
+                      onChange={(e) => edit({ ...paths, [k]: e.target.value })}
+                    />
+                  </label>
+                )}
+              </article>
+            );
+          })}
+          {alert}
+          <button
+            disabled={busy}
+            className="primary"
+            onClick={async () => {
+              if (
+                await call({
+                  type: "settings",
+                  value: { ...s.settings, ...paths },
+                })
+              )
+                await call({ type: "detect" });
+            }}
+          >
+            {t(desktop ? "save" : "refresh")}
+          </button>
+        </Modal>
+      )}
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

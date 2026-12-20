@@ -1,0 +1,5 @@
+{
+  "name": "@mrai/renderer",
+  "private": true,
+  "type": "module"
+}

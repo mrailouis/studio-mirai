@@ -1,0 +1,14 @@
+import { build } from "esbuild";
+await build({
+  entryPoints: ["main", "worker", "preload"].map(
+    (n) => "apps/desktop/" + n + ".ts",
+  ),
+  bundle: true,
+  platform: "node",
+  external: ["electron", "sharp", "onnxruntime-node"],
+  outdir: "dist",
+  outExtension: { ".js": ".cjs" },
+});
+await (
+  await import("node:fs/promises")
+).copyFile("packages/imaging/models/u2netp.onnx", "dist/u2netp.onnx");
