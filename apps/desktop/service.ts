@@ -1324,6 +1324,34 @@ export function service(
         } else if (r.type === "storyboard") {
           const c = chapterOf(r.chapter);
           if (runner.pending.size >= 20) return { ...s, error: "busy" };
+          // the latest reference sheet of everyone named in the page's panels
+          const refsFor = (cp: Chapter["pages"][number]) => {
+            const named = new Set(
+              cp.panels
+                .flatMap((x) => x.characters)
+                .map((n) => n.toLowerCase()),
+            );
+            return s
+              .project!.characters.filter(
+                (c) =>
+                  c.sheets.length &&
+                  [...named].some(
+                    (n) =>
+                      n === c.name.toLowerCase() ||
+                      c.name.toLowerCase().split(" ").includes(n),
+                  ),
+              )
+              .map((c) => ({
+                name: c.name,
+                file: join(
+                  s.folder!,
+                  "bible",
+                  "characters",
+                  c.id,
+                  c.sheets.at(-1)! + ".png",
+                ),
+              }));
+          };
           // blue first; its pencil pass is queued over it when the blue lands
           const draw = async (
             pageId: string,
@@ -1361,6 +1389,7 @@ export function service(
               undefined,
               medium,
               over,
+              refsFor(cp),
             );
           };
           for (const cp of c.pages)

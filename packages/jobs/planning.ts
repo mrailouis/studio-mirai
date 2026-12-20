@@ -206,6 +206,8 @@ export class Planning {
     medium: "blue" | "pencil" = "pencil",
     // pencil over this blue version instead of from scratch
     over?: string,
+    // character reference sheets for the people on this page, to keep them on model
+    refs: { name: string; file: string }[] = [],
   ) {
     const L = layout(page, v.direction, papers);
     const size = generationSize(L.geometry.sheet.w, L.geometry.sheet.h);
@@ -225,6 +227,26 @@ export class Planning {
           await framesImage(page, v.direction, papers, size),
         );
         await task.report(5);
+        const refFiles: string[] = [];
+        for (const [i, r] of refs.slice(0, 4).entries()) {
+          const rel = "inputs/character-" + (i + 1) + ".png";
+          await writeFile(
+            join(task.dir, rel),
+            await sharp(r.file)
+              .resize({ width: 1200, withoutEnlargement: true })
+              .png()
+              .toBuffer(),
+          );
+          refFiles.push(rel);
+        }
+        const onModel = refs.length
+          ? "\nCharacter reference sheets are attached: " +
+            refs
+              .slice(0, 4)
+              .map((r, i) => "character-" + (i + 1) + ".png is " + r.name)
+              .join(", ") +
+            ". Keep every character's face, hair, build and clothing consistent with their sheet, simplified to rough storyboard level. Do not copy the sheets' poses or layout."
+          : "";
         if (over) {
           await writeFile(
             join(task.dir, "inputs", "rough.png"),
@@ -236,13 +258,16 @@ export class Planning {
           await draw(
             task,
             bin,
-            namePencilPrompt(cp, v.cast, v.direction, size),
-            ["inputs/rough.png", "inputs/frames.png"],
+            namePencilPrompt(cp, v.cast, v.direction, size) + onModel,
+            ["inputs/rough.png", "inputs/frames.png", ...refFiles],
           );
         } else
-          await draw(task, bin, namePrompt(cp, v.cast, v.direction, size), [
-            "inputs/frames.png",
-          ]);
+          await draw(
+            task,
+            bin,
+            namePrompt(cp, v.cast, v.direction, size) + onModel,
+            ["inputs/frames.png", ...refFiles],
+          );
         task.signal.throwIfAborted();
         const version = crypto.randomUUID();
         await mkdir(join(this.root, "names"), { recursive: true });

@@ -353,6 +353,19 @@ try {
     )
       pencilJobs.push(d);
   assert.equal(pencilJobs.length, 2);
+  // storyboards get the character's reference sheet so people stay on model
+  let withSheet = 0;
+  for (const d of await readdir(join(folder, "jobs")))
+    if (
+      await readFile(
+        join(folder, "jobs", d, "inputs", "character-1.png"),
+      ).catch(() => null)
+    )
+      withSheet++;
+  assert.ok(
+    withSheet >= 2,
+    "storyboard jobs with a character sheet: " + withSheet,
+  );
   await proceed("Board").click();
   await heading("7. Board");
   await story.getByText(/Pre-production complete/).waitFor();
@@ -370,9 +383,10 @@ try {
     .getByText("The Umbrella We Never Closed")
     .waitFor();
   await click("Aoi notes");
-  assert.match(
-    await story.getByLabel("Text (Markdown)").inputValue(),
-    /every rainy day/,
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll("textarea")].some((t) =>
+      /every rainy day/.test(t.value),
+    ),
   );
   await click("Aoi");
   await story
