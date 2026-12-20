@@ -13,6 +13,9 @@ import { detect } from "../../packages/jobs/detect.ts";
 import { generation } from "../../packages/core/scene.ts";
 import { Scenes } from "../../packages/jobs/scenes.ts";
 import { Pages } from "../../packages/jobs/pages.ts";
+import { Stages, printImages } from "../../packages/jobs/stages.ts";
+import { findProfile } from "../../packages/core/materials.ts";
+import { stageRequest } from "../../packages/core/stages.ts";
 import { presets } from "../../packages/core/paper.ts";
 export function service(
   home: string,
@@ -29,10 +32,14 @@ export function service(
       recent: [],
       correction: 1,
       printer: { paper: "iso-a4", margin: 5 },
+      profiles: [],
+      screen: null,
     },
     jobs: [],
   };
-  let scenes: Scenes | undefined, pages: Pages | undefined;
+  let scenes: Scenes | undefined,
+    pages: Pages | undefined,
+    stages: Stages | undefined;
   let runner: Runner | undefined,
     original = "",
     loaded = false;
@@ -63,6 +70,48 @@ export function service(
         s.project = value;
         return true;
       };
+      const profileNow = () =>
+        findProfile(s.project?.defaults.materials, s.settings.profiles);
+      if (
+        r.type === "stageGenerate" ||
+        r.type === "stageApprove" ||
+        r.type === "stageLoad" ||
+        r.type === "stagePreview" ||
+        r.type === "projectProfile"
+      ) {
+        if (!pages || !stages || !scenes || !runner || !s.project)
+          return { ...s, error: "invalid" };
+        if (r.type === "projectProfile") {
+          if (r.id && !findProfile(r.id, s.settings.profiles))
+            return { ...s, error: "invalid" };
+          if (
+            !(await writeProject({
+              ...s.project,
+              defaults: { ...s.project.defaults, materials: r.id },
+            }))
+          )
+            return { ...s, error: "conflict" };
+          return s;
+        }
+        if (r.type === "stagePreview")
+          return { ...s, preview: await stages.preview(r.page, r.version) };
+        if (r.type === "stageApprove")
+          await stages.approve(r.page, r.panel, r.stage, r.version);
+        if (r.type === "stageGenerate") {
+          if (runner.pending.size >= 20) return { ...s, error: "busy" };
+          await stages.generate(r, {
+            page: pages.get(r.page),
+            direction: s.project.direction,
+            papers: s.project.papers,
+            profile: profileNow(),
+            scenes,
+            runner,
+            bin: s.settings.codex,
+          });
+        }
+        s.stages = await stages.load(r.page);
+        return s;
+      }
       if (
         r.type === "pageCreate" ||
         r.type === "pageSave" ||
@@ -83,8 +132,11 @@ export function service(
         } else if (r.type === "pageSave") {
           if (!known(r.page.paper)) return { ...s, error: "invalid" };
           await pages.save(r.page);
-        } else if (r.type === "pageDelete") await pages.remove(r.id);
-        else if (r.type === "pagePrint") {
+        } else if (r.type === "pageDelete") {
+          await pages.remove(r.id);
+          await stages?.remove(r.id);
+          delete s.stages;
+        } else if (r.type === "pagePrint") {
           if (!known(r.target)) return { ...s, error: "invalid" };
           s.exported = await pages.print(
             r.id,
@@ -94,6 +146,17 @@ export function service(
             r.target,
             s.settings.correction,
             s.settings.printer.margin,
+            r.stage,
+            r.stage === "frames" || !stages
+              ? {}
+              : await printImages(
+                  stages,
+                  pages.get(r.id),
+                  s.project.direction,
+                  papers,
+                  r.stage,
+                  profileNow()?.shading ?? null,
+                ),
           );
         } else if (r.type === "testPrint") {
           s.exported = await pages.test(
@@ -191,6 +254,40 @@ export function service(
             !["failed", "interrupted", "cancelled"].includes(previous.status))
         )
           return { ...s, error: "invalid" };
+        if (
+          previous?.page &&
+          runner &&
+          stages &&
+          pages &&
+          scenes &&
+          s.folder &&
+          s.project
+        ) {
+          const saved = stageRequest.parse(
+            JSON.parse(
+              await readFile(
+                join(
+                  s.folder,
+                  "jobs",
+                  previous.time + "-stage-" + previous.id,
+                  "request.json",
+                ),
+                "utf8",
+              ),
+            ),
+          );
+          await stages.generate(saved, {
+            page: pages.get(saved.page),
+            direction: s.project.direction,
+            papers: s.project.papers,
+            profile: profileNow(),
+            scenes,
+            runner,
+            bin: s.settings.codex,
+          });
+          s.stages = await stages.load(saved.page);
+          return s;
+        }
         if (previous?.scene && runner && scenes && s.folder) {
           if (runner.pending.size) return { ...s, error: "busy" };
           const saved = generation.parse(
@@ -218,6 +315,8 @@ export function service(
         if (r.type === "close") {
           scenes = undefined;
           pages = undefined;
+          stages = undefined;
+          delete s.stages;
           delete s.scenes;
           delete s.pages;
           runner = undefined;
@@ -281,6 +380,8 @@ export function service(
         );
         await sheets.restore();
         pages = sheets;
+        stages = new Stages(join(folder, "pages"));
+        delete s.stages;
         s.pages = sheets.all;
         scenes = collection;
         s.scenes = collection.all;
@@ -290,6 +391,7 @@ export function service(
       }
       return s;
     } catch (e) {
+      if (process.env.MRAI_DEBUG) console.error(e);
       return {
         ...s,
         error:

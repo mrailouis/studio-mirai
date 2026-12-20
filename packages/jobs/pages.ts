@@ -11,6 +11,7 @@ import atomic from "write-file-atomic";
 import { page, newPage, leaves, type Page } from "../core/layout.ts";
 import { findPaper, type Paper } from "../core/paper.ts";
 import { printPage, testSheet, type PrintMode } from "../export/pdf.ts";
+import type { PrintStage } from "../core/stages.ts";
 // One JSON file per page under pages/, newest first.
 export class Pages {
   all: Page[] = [];
@@ -90,6 +91,8 @@ export class Pages {
     target: string,
     correction: number,
     margin = 5,
+    stage: PrintStage = "frames",
+    images: Record<string, Uint8Array> = {},
   ) {
     const p = this.get(id);
     const m: PrintMode =
@@ -101,8 +104,9 @@ export class Pages {
       "page-" +
         String(index).padStart(2, "0") +
         "-" +
-        (mode === "fit" ? "fit-" + target : "true-size"),
-      await printPage(p, direction, papers, m),
+        (mode === "fit" ? "fit-" + target : "true-size") +
+        (stage === "frames" ? "" : "-" + stage),
+      await printPage(p, direction, papers, m, stage, images),
     );
   }
   async test(paperId: string, papers: Paper[], correction: number) {

@@ -3,6 +3,13 @@ import {
   StandardFonts,
   rgb,
   LineCapStyle,
+  pushGraphicsState,
+  popGraphicsState,
+  moveTo,
+  lineTo,
+  closePath,
+  clip,
+  endPath,
   type PDFPage,
   type PDFFont,
 } from "pdf-lib";
@@ -14,7 +21,8 @@ import {
   type Paper,
   type Rect,
 } from "../core/paper.ts";
-import { layout, type Page, type Pt } from "../core/layout.ts";
+import { layout, bbox, type Page, type Pt } from "../core/layout.ts";
+import type { PrintStage } from "../core/stages.ts";
 // Non-photo blue: guides that disappear when scanned in monochrome.
 const blue = rgb(0.4, 0.73, 0.88);
 const black = rgb(0, 0, 0);
@@ -206,23 +214,61 @@ async function document(
   return { doc, pages, s, label };
 }
 /** Print a page's paper guides and panel borders. Spreads print as two sheets. */
+/**
+ * Print a page: paper guides, panel borders and, for a stage, each panel's image clipped
+ * to its panel. "transfer" prints everything in light blue to draw straight over.
+ */
 export async function printPage(
   p: Page,
   direction: "rtl" | "ltr",
   papers: Paper[],
   mode: PrintMode,
+  stage: PrintStage = "frames",
+  images: Record<string, Uint8Array> = {},
 ) {
   const { panels, paper } = layout(p, direction, papers);
   const sheet = { w: paper.sheet.w, h: paper.sheet.h };
   const n = p.spread ? 2 : 1;
   const { doc, pages, label } = await document(sheet, mode, n);
+  const embedded = Object.fromEntries(
+    await Promise.all(
+      Object.entries(images).map(
+        async ([k, v]) => [k, await doc.embedPng(v)] as const,
+      ),
+    ),
+  );
+  const lines = stage === "transfer" ? blue : black;
   pages.forEach((d, i) => {
     // Sheet i covers x ∈ [i·w, (i+1)·w] of the spread; draw everything shifted.
     const dx = -i * sheet.w;
     const shifted: Pen = { ...d, map: ([x, y]) => d.map([x + dx, y]) };
     const g = sheetGuides(d, paper, 0);
     for (const panel of panels) {
-      if (panel.border) poly(shifted, panel.poly, p.border, black);
+      const img = embedded[panel.id];
+      if (img) {
+        const b = bbox(panel.poly);
+        const pts = panel.poly.map(shifted.map);
+        d.page.pushOperators(
+          pushGraphicsState(),
+          moveTo(pts[0].x, pts[0].y),
+          ...pts.slice(1).map((q) => lineTo(q.x, q.y)),
+          closePath(),
+          clip(),
+          endPath(),
+        );
+        const lo = shifted.map([b.x, b.y + b.h]),
+          hi = shifted.map([b.x + b.w, b.y]);
+        d.page.drawImage(img, {
+          x: lo.x,
+          y: lo.y,
+          width: hi.x - lo.x,
+          height: hi.y - lo.y,
+        });
+        d.page.pushOperators(popGraphicsState());
+      }
+    }
+    for (const panel of panels) {
+      if (panel.border) poly(shifted, panel.poly, p.border, lines);
       else poly(shifted, panel.poly, 0.15, blue, [1, 1]);
       const [x, y] = panel.poly.reduce((m, q) =>
         q[1] < m[1] || (q[1] === m[1] && q[0] < m[0]) ? q : m,
@@ -239,7 +285,8 @@ export async function printPage(
         paper.name +
         (n > 1 ? "  |  sheet " + (i + 1) + "/2" : "") +
         "  |  " +
-        label,
+        label +
+        (stage === "frames" ? "" : "  |  " + stage),
       [left, Math.min(sheet.h - 2, foot + 6)],
       2.4,
     );

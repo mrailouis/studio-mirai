@@ -3,6 +3,8 @@ import { name, project } from "./project.ts";
 import { sceneCommands, scene } from "./scene.ts";
 import { page } from "./layout.ts";
 import { paper } from "./paper.ts";
+import { profile } from "./materials.ts";
+import { stageRequest, stageStore, stageNames, printStages } from "./stages.ts";
 const paperId = z.string().regex(/^[a-z0-9-]{1,40}$/);
 export const preferences = z.object({
   locale: z.string().regex(/^[a-zA-Z-]{2,20}$/),
@@ -17,6 +19,10 @@ export const preferences = z.object({
       margin: z.number().min(0).max(20),
     })
     .default({ paper: "iso-a4", margin: 5 }),
+  // Saved toolset workflows (the suggestions live in code).
+  profiles: z.array(profile).max(40).default([]),
+  // CSS px per mm on this screen, from the card calibration; null = not calibrated.
+  screen: z.number().min(1).max(30).nullable().default(null),
 });
 export const settings = preferences.extend({ recent: z.array(z.string()) });
 export const request = z.discriminatedUnion("type", [
@@ -45,7 +51,23 @@ export const request = z.discriminatedUnion("type", [
     id: z.uuid(),
     mode: z.enum(["true", "fit"]),
     target: paperId,
+    stage: z.enum(printStages).default("frames"),
   }),
+  stageRequest,
+  z.object({
+    type: z.literal("stageApprove"),
+    page: z.uuid(),
+    panel: z.string().max(40),
+    stage: z.enum(stageNames),
+    version: z.uuid(),
+  }),
+  z.object({ type: z.literal("stageLoad"), page: z.uuid() }),
+  z.object({
+    type: z.literal("stagePreview"),
+    page: z.uuid(),
+    version: z.uuid(),
+  }),
+  z.object({ type: z.literal("projectProfile"), id: paperId.nullable() }),
   z.object({ type: z.literal("paperSave"), paper }),
   z.object({ type: z.literal("paperDelete"), id: paperId }),
   z.object({ type: z.literal("testPrint") }),
@@ -63,6 +85,8 @@ export const job = z.object({
     "interrupted",
   ]),
   scene: z.uuid().optional(),
+  page: z.uuid().optional(),
+  label: z.string().max(120).optional(),
   detail: z.string().optional(),
   reason: z.enum(["missing", "timeout", "failure", "refused"]).optional(),
 });
@@ -74,6 +98,7 @@ const detection = z.object({
 export const state = z.object({
   scenes: z.array(scene).optional(),
   pages: z.array(page).optional(),
+  stages: stageStore.optional(),
   exported: z.string().optional(),
   preview: z.string().optional(),
   settings,

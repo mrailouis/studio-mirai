@@ -90,6 +90,8 @@ function App() {
       claude: "",
       correction: 1,
       printer: { paper: "iso-a4", margin: 5 },
+      profiles: [],
+      screen: null,
     },
     jobs: [],
   });
@@ -387,7 +389,11 @@ function App() {
                   return (
                     <article key={j.id}>
                       <div className="line">
-                        <strong>{t(j.scene ? "scenes" : "proof")}</strong>
+                        <strong>
+                          {j.page
+                            ? t("stage_" + (j.label?.split("|")[0] ?? "job"))
+                            : t(j.scene ? "scenes" : "proof")}
+                        </strong>
                         <span role="status">
                           {t(j.status)} · {j.progress}%
                         </span>

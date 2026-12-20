@@ -43,7 +43,7 @@ export class Runner {
     for (const entry of await readdir(this.root, { withFileTypes: true })) {
       if (
         !entry.isDirectory() ||
-        !/^\d+-(?:fake|scene)-[a-f0-9-]{36}$/.test(entry.name)
+        !/^\d+-(?:fake|scene|stage)-[a-f0-9-]{36}$/.test(entry.name)
       )
         continue;
       const file = join(this.root, entry.name, "status.json");
@@ -57,7 +57,9 @@ export class Runner {
     this.history.sort((a, b) => b.time - a.time);
   }
   async enqueue(options?: {
-    scene: string;
+    scene?: string;
+    page?: string;
+    label?: string;
     request: unknown;
     run: (task: Task) => Promise<void>;
   }) {
@@ -65,12 +67,16 @@ export class Runner {
       id: crypto.randomUUID(),
       time: Date.now(),
       scene: options?.scene,
+      page: options?.page,
+      label: options?.label,
       progress: 0,
       status: "queued",
     };
     const dir = join(
       this.root,
-      item.time + (options ? "-scene-" : "-fake-") + item.id,
+      item.time +
+        (options ? (options.page ? "-stage-" : "-scene-") : "-fake-") +
+        item.id,
     );
     await mkdir(dir);
     const save = async () => {

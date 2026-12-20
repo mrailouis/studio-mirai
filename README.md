@@ -11,7 +11,7 @@ Electron + React + TypeScript. English and Japanese UI.
 - [x] M0 project files, settings, job runner, EN/JA
 - [x] M1 scene builder (composite, edits, version tree, compare, approve)
 - [x] M2 paper presets, page layouts, panel editor, true-size and scaled PDF print, calibration
-- [ ] M3 blue / graphite / ink stages
+- [x] M3 toolsets, blue / pencil / ink stages, alignment, real-size view, stage printing
 - [ ] M4 export (tiled PDF, PSD for Clip Studio)
 - [ ] M5 printed templates (slates, timesheets, character sheets)
 
@@ -41,6 +41,25 @@ Most home printers can't take B4, so the main print button scales the page onto 
 paper (A4 by default, Letter or Legal in settings) and writes the scale on the sheet. True size is
 there for when you can print B4. Print the calibration sheet once and enter what the 100 mm ruler
 actually measures to correct for printer drift.
+
+## Toolsets and stages
+
+**Toolsets** is where you say what you draw with: pens and nibs, liners, brush pens, greys,
+tone, paper, lightbox, or a digital setup. Start from one of the suggested sets (classic dip
+pen, fineliner starter, liners + greys, brush and ink, hybrid, full digital) and edit it. The
+app picks which tool does what (figures, faces, backgrounds, blacks, highlights), and you can
+override any of them. It can also list what's worth buying. The ink stage only asks for what your
+tools can do, e.g. hatching instead of tone if you don't own any.
+
+Each panel then goes blue lines → pencils → ink. Every stage is drawn over the one before it, then
+lined up locally with a drift score and an onion skin. If it drifts too far it retries once.
+There's also an "ink first" mode that works out the pencils and blue lines from the finished ink,
+so they line up exactly. Pins and notes let you ask for edits; every version is kept.
+
+**Show on page** puts any stage into the panels. **Real size** shows the page at its physical
+size on screen (calibrate once with a bank card). **Print** does frames, blue, pencils, ink or a
+light-blue transfer sheet you can ink straight over without a lightbox, either fitted to your
+printer's paper or at true size. Layered PSD export and digital screentone are planned for later.
 
 ## Projects
 

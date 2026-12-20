@@ -592,3 +592,217 @@ progress {
 .pageDesk small:before {
   display: none;
 }
+/* Toolsets and stages (M3) */
+.workflows,
+.workflowEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-block: 15px;
+}
+.workflowGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+.workflowCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.workflowCard.on {
+  border-color: var(--red);
+  box-shadow: 0 0 0 1px var(--red);
+}
+.workflowCard .actions {
+  flex-wrap: wrap;
+  margin-top: 0;
+}
+.toolGroup {
+  border: var(--rule);
+  border-radius: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 10px 12px;
+}
+.toolGroup legend {
+  font-weight: 650;
+  padding-inline: 4px;
+}
+.toolGroup.roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: var(--rule);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.chip:has(input:checked) {
+  border-color: var(--red);
+  background: rgba(191, 48, 41, 0.07);
+}
+.chip input {
+  margin: 0;
+}
+.chip em,
+.toolGroup button em {
+  font-size: 11px;
+  color: #6a675e;
+}
+.subgroup {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+.subgroup > span {
+  width: 100%;
+  font-size: 12px;
+  font-weight: 650;
+}
+.toneRow {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1.3fr auto;
+  gap: 6px;
+  width: 100%;
+}
+.shopping {
+  display: flex;
+  gap: 10px;
+  border: 1px dashed #d9d6cd;
+  border-radius: 5px;
+  padding: 10px 12px;
+}
+.shopping ul {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}
+.stagePanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: var(--rule);
+  padding-top: 12px;
+}
+.stageTabs {
+  display: flex;
+  gap: 6px;
+}
+.stageTabs button {
+  flex: 1;
+  justify-content: center;
+}
+.stageTabs button[aria-selected="true"] {
+  border-color: var(--red);
+  box-shadow: 0 0 0 1px var(--red);
+}
+.stageView {
+  margin: 0;
+}
+.stageImage {
+  position: relative;
+  background: #fff;
+  border: var(--rule);
+  cursor: crosshair;
+}
+.stageImage img {
+  display: block;
+  width: 100%;
+}
+.stageImage .under {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.stageImage .over {
+  position: relative;
+  mix-blend-mode: multiply;
+}
+.stageView figcaption {
+  font-size: 12px;
+  color: #6a675e;
+  margin-top: 4px;
+}
+.pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: #bf1933;
+  color: #fff;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.pinList {
+  margin: 0;
+  padding-inline-start: 20px;
+  font-size: 13px;
+}
+.emptyStage {
+  border: 1px dashed #d9d6cd;
+  border-radius: 5px;
+  padding: 18px;
+  text-align: center;
+  color: #6a675e;
+}
+.realSize {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #e5e2d9;
+  display: flex;
+  flex-direction: column;
+}
+.realBar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  background: #fbfaf6;
+  border-bottom: var(--rule);
+}
+.realBar span {
+  margin-inline-end: auto;
+  font-size: 12px;
+  color: #6a675e;
+}
+.realScroll {
+  overflow: auto;
+  flex: 1;
+  padding: 24px;
+}
+.realScroll svg {
+  width: 100%;
+  display: block;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+}
+.cardCalibration {
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  align-items: flex-start;
+}
+.card {
+  border: 2px solid var(--red);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  background: #fff;
+}
+.cardCalibration label {
+  width: min(520px, 100%);
+}

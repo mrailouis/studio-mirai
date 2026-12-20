@@ -19,7 +19,7 @@ import { render } from "./codex.ts";
 import { segment } from "../imaging/segment.ts";
 type Create = Extract<Request, { type: "sceneCreate" }>;
 type Generate = Extract<Request, { type: "sceneGenerate" }>;
-function markup(marks: Mark[], w: number, h: number) {
+export function markup(marks: Mark[], w: number, h: number) {
   return Buffer.from(
     '<svg xmlns="http://www.w3.org/2000/svg" width="' +
       w +

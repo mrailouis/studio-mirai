@@ -1,6 +1,6 @@
 # Studio Mirai · スタジオ未来 — Product & Technical Spec
 
-> Status: draft. M0–M2 are built.
+> Status: draft. M0–M3 are built.
 > Sister project with reusable patterns: `../character-studio/` (see its `CONTEXT.md`).
 > 未来 (*mirai*, "future") is the studio's Japanese name and seal.
 
@@ -295,8 +295,10 @@ Blue and graphite only need to be good enough to trace, so ~200 dpi is fine.
 
 ## 10. Feature: Materials profile (道具)
 
-A profile lists what the user owns. Several can be saved ("desk at home", "travel kit"); one
-is active per project.
+A profile ("toolset") lists what the user owns. Several can be saved ("desk at home", "travel kit"); one
+is active per project. Built-in suggestions are starting points the user copies and edits; roles
+(figure, face, background, effects, ベタ, white, blue, pencil) resolve to the best owned tool unless
+overridden.
 
 | Category | Examples of entries |
 |---|---|

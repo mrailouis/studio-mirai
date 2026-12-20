@@ -9,7 +9,20 @@ import {
   Columns3,
   Merge,
   Square,
+  Sparkles,
+  Maximize,
+  Wrench,
 } from "lucide-react";
+import { StagePanel, RealSize, useStageImages, currentOf } from "./StagePanel";
+import { Workflows } from "./Workflows";
+import {
+  stageNames,
+  previousStage,
+  printStages,
+  type StageName,
+  type PrintStage,
+} from "../../packages/core/stages";
+import { findProfile, needsTransfer } from "../../packages/core/materials";
 import type { Bridge, Request, State } from "../../packages/core/ipc";
 import {
   templates,
@@ -64,6 +77,7 @@ function Sheet({
   selected,
   pick,
   images = {},
+  layers = {},
 }: {
   p: Page;
   direction: "rtl" | "ltr";
@@ -73,6 +87,8 @@ function Sheet({
   selected?: string;
   pick?: (id: string) => void;
   images?: Record<string, string>;
+  // stage image per panel id, drawn instead of the scene crop
+  layers?: Record<string, string>;
 }) {
   const { panels, geometry: g } = layout(p, direction, papers);
   const sheets = p.spread ? [0, 1] : [0];
@@ -104,7 +120,19 @@ function Sheet({
           a = p.assign[x.id],
           src = a?.kind === "scene" ? images[a.version] : undefined;
         let img = null;
-        if (src && a?.kind === "scene") {
+        if (layers[x.id])
+          img = (
+            <image
+              href={layers[x.id]}
+              x={b.x}
+              y={b.y}
+              width={b.w}
+              height={b.h}
+              preserveAspectRatio="none"
+              clipPath={"url(#clip-" + x.id + ")"}
+            />
+          );
+        else if (src && a?.kind === "scene") {
           const w = b.w * a.zoom,
             h = b.h * a.zoom;
           const ix = Math.min(
@@ -129,6 +157,7 @@ function Sheet({
         }
         return (
           <g key={x.id}>
+            {img}
             <polygon
               className={
                 "panel" +
@@ -141,7 +170,6 @@ function Sheet({
               aria-label={pick ? t("panelN", { n: x.order }) : undefined}
               role={pick ? "button" : undefined}
             />
-            {img}
             {!thumb && (
               <text className="num" x={b.x + 3} y={b.y + 8}>
                 {x.order}
@@ -466,11 +494,39 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
       null,
     ),
     [images, store] = useState<Record<string, string>>({});
-  useEffect(() => write(saved), [saved]);
+  const [view, setView] = useState<"layout" | StageName>("layout"),
+    [real, showReal] = useState(false),
+    [printStage, setPrintStage] = useState<PrintStage>("frames"),
+    [batch, setBatch] = useState<StageName>("blue");
+  // Every state refresh is a fresh copy; only reset the draft when the saved page really changed.
+  const savedKey = JSON.stringify(saved);
+  useEffect(() => write(saved), [savedKey]);
+  // Stage data for this page: on open, and whenever one of its jobs finishes.
+  const finished = s.jobs.filter(
+    (j) => j.page === saved.id && j.status === "complete",
+  ).length;
+  useEffect(() => {
+    void call({ type: "stageLoad", page: saved.id });
+  }, [saved.id, finished]);
+  const stageStore = s.stages?.page === saved.id ? s.stages : undefined;
+  const profile = findProfile(
+    s.project?.defaults.materials,
+    s.settings.profiles,
+  );
   const papers = s.project?.papers ?? [],
     direction = s.project?.direction ?? "rtl";
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const L = layout(draft, direction, papers);
+  const layerIds = L.panels.map((x) =>
+    view === "layout" ? null : currentOf(stageStore, x.id, view)?.id,
+  );
+  const stageImg = useStageImages(api, saved.id, layerIds);
+  const layers = Object.fromEntries(
+    L.panels.flatMap((x, i) => {
+      const url = stageImg(layerIds[i]);
+      return url ? [[x.id, url]] : [];
+    }),
+  );
   const panel =
     sel?.kind === "panel" ? L.panels.find((x) => x.id === sel.id) : undefined;
   const handle =
@@ -534,6 +590,7 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
             selected={sel?.kind === "panel" ? sel.id : undefined}
             pick={(id) => select({ kind: "panel", id })}
             images={images}
+            layers={layers}
           >
             {L.handles.map((h) => (
               <line
@@ -596,6 +653,42 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
             ))}
           </Sheet>
         </div>
+        <div className="sceneBar">
+          <label>
+            {t("showOnPage")}
+            <select
+              value={view}
+              onChange={(e) => setView(e.target.value as typeof view)}
+            >
+              <option value="layout">{t("view_layout")}</option>
+              {stageNames.map((n) => (
+                <option key={n} value={n}>
+                  {t("stage_" + n)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button onClick={() => showReal(true)}>
+            <Maximize />
+            {t("realSize")}
+          </button>
+        </div>
+        {real && (
+          <RealSize
+            s={s}
+            call={call}
+            sheetW={L.geometry.sheet.w * (draft.spread ? 2 : 1)}
+            close={() => showReal(false)}
+          >
+            <Sheet
+              p={draft}
+              direction={direction}
+              papers={papers}
+              images={images}
+              layers={layers}
+            />
+          </RealSize>
+        )}
         <p className="pageNote">
           {t("paper_" + L.paper.id, { defaultValue: L.paper.name })} ·{" "}
           {t("frameSize", { w: L.paper.frame.w, h: L.paper.frame.h })} ·{" "}
@@ -792,6 +885,15 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
                 write({ ...draft, assign: next });
               }}
             />
+            <StagePanel
+              api={api}
+              s={s}
+              call={call}
+              busy={busy}
+              page={saved}
+              panel={panel}
+              dirty={dirty}
+            />
           </>
         )}
         {splitNode?.kind === "split" && (
@@ -854,36 +956,6 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
             {t(dirty ? "savePage" : "saved")}
           </button>
           <button
-            disabled={dirty || busy}
-            onClick={() =>
-              call({
-                type: "pagePrint",
-                id: saved.id,
-                mode: "fit",
-                target: s.settings.printer.paper,
-              })
-            }
-          >
-            <Printer />
-            {t("printFit", {
-              paper: t("paper_" + s.settings.printer.paper),
-            })}
-          </button>
-          <button
-            disabled={dirty || busy}
-            onClick={() =>
-              call({
-                type: "pagePrint",
-                id: saved.id,
-                mode: "true",
-                target: saved.paper,
-              })
-            }
-          >
-            <Printer />
-            {t("printTrue")}
-          </button>
-          <button
             disabled={busy}
             onClick={() =>
               confirm(t("deletePageConfirm")) &&
@@ -895,6 +967,110 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
           </button>
         </div>
         {dirty && <small>{t("printNeedsSave")}</small>}
+        <fieldset className="toolGroup">
+          <legend>{t("wholePage")}</legend>
+          <label>
+            {t("stage")}
+            <select
+              value={batch}
+              onChange={(e) => setBatch(e.target.value as StageName)}
+            >
+              {stageNames.map((n) => (
+                <option key={n} value={n}>
+                  {t("stage_" + n)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            disabled={busy || dirty}
+            onClick={async () => {
+              const prev = previousStage(batch);
+              for (const x of L.panels)
+                if (!prev || currentOf(stageStore, x.id, prev))
+                  await call({
+                    type: "stageGenerate",
+                    page: saved.id,
+                    panel: x.id,
+                    stage: batch,
+                    parent: null,
+                    instruction: "",
+                    marks: [],
+                    backDerive: false,
+                  });
+            }}
+          >
+            <Sparkles />
+            {t("drawAllPanels", { stage: t("stage_" + batch) })}
+          </button>
+          <small>{t("drawAllHint")}</small>
+        </fieldset>
+        <fieldset className="toolGroup">
+          <legend>{t("printTitle")}</legend>
+          <label>
+            {t("printWhat")}
+            <select
+              aria-label={t("printWhat")}
+              value={printStage}
+              onChange={(e) => setPrintStage(e.target.value as PrintStage)}
+            >
+              {printStages.map((n) => (
+                <option key={n} value={n}>
+                  {t("print_" + n)}
+                  {n === "transfer" && profile && needsTransfer(profile)
+                    ? " · " + t("suggested")
+                    : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <small>{t("printHint_" + printStage)}</small>
+          <div className="actions">
+            <button
+              className="primary"
+              disabled={dirty || busy}
+              onClick={() =>
+                call({
+                  type: "pagePrint",
+                  id: saved.id,
+                  mode: "fit",
+                  target: s.settings.printer.paper,
+                  stage: printStage,
+                })
+              }
+            >
+              <Printer />
+              {t("printFit", { paper: t("paper_" + s.settings.printer.paper) })}
+            </button>
+            <button
+              disabled={dirty || busy}
+              onClick={() =>
+                call({
+                  type: "pagePrint",
+                  id: saved.id,
+                  mode: "true",
+                  target: saved.paper,
+                  stage: printStage,
+                })
+              }
+            >
+              <Printer />
+              {t("printTrue")}
+            </button>
+          </div>
+        </fieldset>
+        <fieldset className="toolGroup">
+          <legend>{t("digitalTitle")}</legend>
+          <button disabled title={t("comingM4")}>
+            {t("exportPsd")} <em>{t("later")}</em>
+          </button>
+          <button disabled title={t("comingLater")}>
+            {t("digitalTone")} <em>{t("later")}</em>
+          </button>
+          <small>
+            {t(profile?.mode === "digital" ? "digitalHintOn" : "digitalHint")}
+          </small>
+        </fieldset>
       </aside>
     </div>
   );
@@ -1150,7 +1326,7 @@ function Calibration({
 }
 export function PageDesk(props: Props) {
   const { s, call, busy } = props;
-  const [mode, setMode] = useState<"" | "new" | "paper">(""),
+  const [mode, setMode] = useState<"" | "new" | "paper" | "tools">(""),
     [sel, select] = useState("");
   const list = s.pages ?? [];
   const current = list.find((p) => p.id === sel) ?? list[0];
@@ -1163,6 +1339,13 @@ export function PageDesk(props: Props) {
       <div className="line divider">
         <h2>{t("pages")}</h2>
         <div className="actions">
+          <button
+            onClick={() => setMode("tools")}
+            disabled={busy || mode === "tools"}
+          >
+            <Wrench />
+            {t("toolsets")}
+          </button>
           <button
             onClick={() => setMode("paper")}
             disabled={busy || mode === "paper"}
@@ -1189,6 +1372,8 @@ export function PageDesk(props: Props) {
       )}
       {mode === "new" ? (
         <Picker s={s} call={call} done={() => setMode("")} />
+      ) : mode === "tools" ? (
+        <Workflows s={s} call={call} busy={busy} done={() => setMode("")} />
       ) : mode === "paper" ? (
         <Calibration s={s} call={call} done={() => setMode("")} />
       ) : current ? (
