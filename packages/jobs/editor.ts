@@ -1,0 +1,269 @@
+import { join } from "node:path";
+import { mkdir, readFile, writeFile, lstat } from "node:fs/promises";
+import atomic from "write-file-atomic";
+import {
+  thread,
+  reference,
+  pitch,
+  pitchJsonSchema,
+  pitchRequest,
+  scanQuery,
+  scanJsonSchema,
+  scanRequest,
+  libraryMerge,
+  type Thread,
+  type Reference,
+} from "../core/editor.ts";
+import type { Runner, Task } from "./runner.ts";
+import { runClaude } from "./claude.ts";
+type Ask = typeof runClaude;
+const WEB = ["WebSearch", "WebFetch"];
+/** AniList public GraphQL: manga metadata only (titles, genres, tags, popularity). */
+export async function anilist(
+  q: { genres: string[]; tags: string[]; searches: string[] },
+  get: typeof fetch = fetch,
+) {
+  const fields =
+    "id title{romaji english native} format startDate{year} genres tags{name rank} popularity meanScore siteUrl description(asHtml:false)";
+  const run = async (query: string, variables: object, via: string) => {
+    try {
+      const res = await get("https://graphql.anilist.co", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ query, variables }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) return [];
+      const data = (await res.json()) as {
+        data?: { Page?: { media?: any[] } };
+      };
+      return (data.data?.Page?.media ?? []).map((m): Reference =>
+        reference.parse({
+          id: "anilist-" + m.id,
+          source: "anilist",
+          title: m.title.english || m.title.romaji,
+          native: m.title.native ?? undefined,
+          format: m.format ?? undefined,
+          year: m.startDate?.year ?? null,
+          genres: (m.genres ?? []).slice(0, 20),
+          tags: (m.tags ?? [])
+            .filter((t: { rank: number }) => t.rank >= 60)
+            .map((t: { name: string }) => t.name)
+            .slice(0, 30),
+          popularity: m.popularity ?? null,
+          score: m.meanScore ?? null,
+          url: m.siteUrl,
+          summary: String(m.description ?? "")
+            .replace(/<[^>]+>/g, "")
+            .replace(/\s+/g, " ")
+            .slice(0, 1200),
+          via,
+        }),
+      );
+    } catch {
+      return [];
+    }
+  };
+  const out: Reference[] = [];
+  if (q.genres.length || q.tags.length)
+    out.push(
+      ...(await run(
+        `query($g:[String],$t:[String]){Page(perPage:12){media(type:MANGA,genre_in:$g,tag_in:$t,sort:POPULARITY_DESC){${fields}}}}`,
+        {
+          g: q.genres.length ? q.genres : undefined,
+          t: q.tags.length ? q.tags : undefined,
+        },
+        [...q.genres, ...q.tags].join(", "),
+      )),
+    );
+  for (const s of q.searches)
+    out.push(
+      ...(await run(
+        `query($s:String){Page(perPage:5){media(type:MANGA,search:$s,sort:SEARCH_MATCH){${fields}}}}`,
+        { s },
+        "search: " + s,
+      )),
+    );
+  return out;
+}
+export class Editor {
+  constructor(private root: string) {}
+  private file(id: string) {
+    if (!/^[a-z0-9-]{1,40}$/.test(id)) throw Error("Invalid thread");
+    return join(this.root, "threads", id + ".json");
+  }
+  async thread(
+    id: string,
+    stage: Thread["stage"] = "concept",
+  ): Promise<Thread> {
+    const f = this.file(id);
+    if (await lstat(f).catch(() => null))
+      return thread.parse(JSON.parse(await readFile(f, "utf8")));
+    return {
+      id,
+      stage,
+      session: null,
+      messages: [],
+      pitch: null,
+      updated: new Date().toISOString(),
+    };
+  }
+  async save(t: Thread) {
+    await mkdir(join(this.root, "threads"), { recursive: true });
+    await atomic(
+      this.file(t.id),
+      JSON.stringify(
+        thread.parse({ ...t, updated: new Date().toISOString() }),
+        null,
+        2,
+      ),
+    );
+  }
+  async library(): Promise<Reference[]> {
+    const f = join(this.root, "library.json");
+    if (!(await lstat(f).catch(() => null))) return [];
+    return reference.array().parse(JSON.parse(await readFile(f, "utf8")));
+  }
+  async saveLibrary(list: Reference[]) {
+    await mkdir(this.root, { recursive: true });
+    await atomic(
+      join(this.root, "library.json"),
+      JSON.stringify(list, null, 2),
+    );
+  }
+  /** One chat turn with the editor; the reply streams while it's written. */
+  async chat(
+    id: string,
+    text: string,
+    brief: string,
+    runner: Runner,
+    bin: string,
+    ask: Ask = runClaude,
+  ) {
+    const t = await this.thread(id);
+    // record the author's message right away so it survives a failed turn (not twice on retry)
+    const last = t.messages.at(-1);
+    if (!(last?.role === "user" && last.text === text))
+      await this.save({
+        ...t,
+        messages: [
+          ...t.messages,
+          { role: "user", text, at: new Date().toISOString() },
+        ],
+      });
+    await runner.enqueue({
+      kind: "chat",
+      label: "editor|" + id,
+      expect: "out/reply.md",
+      request: { type: "editorSend", thread: id, text },
+      run: async (task: Task) => {
+        const r = await ask({
+          task,
+          override: bin,
+          prompt: text,
+          system: brief,
+          tools: WEB,
+          resume: t.session,
+          persist: true,
+          onText: (x) => task.stream?.(x),
+        });
+        await writeFile(join(task.dir, "out", "reply.md"), r.text);
+        const now = await this.thread(id);
+        await this.save({
+          ...now,
+          session: r.session ?? now.session,
+          messages: [
+            ...now.messages,
+            {
+              role: "editor",
+              text: r.text,
+              at: new Date().toISOString(),
+              cost: r.cost,
+            },
+          ],
+        });
+      },
+    });
+  }
+  /** The editor drafts the 企画書 with scores from the conversation. */
+  async draftPitch(
+    id: string,
+    brief: string,
+    runner: Runner,
+    bin: string,
+    ask: Ask = runClaude,
+  ) {
+    const t = await this.thread(id);
+    if (!t.session) throw Error("Talk to the editor first");
+    await runner.enqueue({
+      kind: "chat",
+      label: "pitch|" + id,
+      expect: "out/result.json",
+      request: { type: "editorPitch", thread: id },
+      run: async (task: Task) => {
+        const r = await ask({
+          task,
+          override: bin,
+          prompt: pitchRequest,
+          system: brief,
+          tools: WEB,
+          resume: t.session,
+          persist: true,
+          schema: pitchJsonSchema(),
+          onText: (x) => task.stream?.(x),
+        });
+        const p = pitch.parse(r.structured);
+        await writeFile(
+          join(task.dir, "out", "result.json"),
+          JSON.stringify(p, null, 2),
+        );
+        const now = await this.thread(id);
+        await this.save({
+          ...now,
+          pitch: p,
+          session: r.session ?? now.session,
+        });
+      },
+    });
+  }
+  /** Turn the concept into AniList queries and add what they find to the library. */
+  async scan(
+    id: string,
+    brief: string,
+    runner: Runner,
+    bin: string,
+    ask: Ask = runClaude,
+    get: typeof fetch = fetch,
+  ) {
+    const t = await this.thread(id);
+    if (!t.session) throw Error("Talk to the editor first");
+    await runner.enqueue({
+      kind: "chat",
+      label: "scan|" + id,
+      expect: "out/result.json",
+      request: { type: "editorScan", thread: id },
+      run: async (task: Task) => {
+        // fork the session so the scan doesn't add a turn to the conversation
+        const r = await ask({
+          task,
+          override: bin,
+          prompt: scanRequest,
+          system: brief,
+          resume: t.session,
+          schema: scanJsonSchema(),
+        });
+        const q = scanQuery.parse(r.structured);
+        await task.report(50);
+        const found = await anilist(q, get);
+        await writeFile(
+          join(task.dir, "out", "result.json"),
+          JSON.stringify({ query: q, found: found.length }, null, 2),
+        );
+        await this.saveLibrary(libraryMerge(await this.library(), found));
+      },
+    });
+  }
+}

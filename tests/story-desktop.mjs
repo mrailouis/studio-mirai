@@ -76,6 +76,50 @@ const plan = {
   ],
 };
 await writeFile(join(home, "plan.json"), JSON.stringify(plan));
+await writeFile(
+  join(home, "pitch.json"),
+  JSON.stringify({
+    title: "The Umbrella We Never Closed",
+    logline: "A first-year waits on the roof every rainy day.",
+    format: "one-shot",
+    demographic: "shojo",
+    genres: ["Romance"],
+    premise: "Aoi waits on the roof for the senior who lent her an umbrella.",
+    hook: "The note inside the umbrella.",
+    themes: ["waiting", "first love"],
+    tone: "quiet, bittersweet",
+    targets: [
+      { name: "Shojo newcomer award", why: "short one-shots", pages: "31-45" },
+    ],
+    comparables: [
+      {
+        title: "Kimi ni Todoke",
+        closeness: "shares-elements",
+        overlap: "shy heroine",
+        differ: "one day",
+        url: "https://anilist.co/manga/33378",
+      },
+    ],
+    strengths: ["Clear central image"],
+    risks: [
+      {
+        severity: "fatal",
+        issue: "No obstacle",
+        why: "Nothing to overcome",
+        fix: "Add a deadline",
+      },
+    ],
+    scores: {
+      originality: 4,
+      hook: 5,
+      marketFit: 5,
+      clarity: 7,
+      feasibility: 8,
+    },
+    verdict: "not-ready",
+    nextSteps: ["Define the obstacle"],
+  }),
+);
 const claude = join(home, "claude-fixture.cjs");
 await writeFile(
   claude,
@@ -84,8 +128,13 @@ const fs=require('node:fs')
 const a=process.argv.slice(2)
 if(a.includes('--version'))console.log('2.0.0 (Claude Code)')
 else if(a[0]==='auth')console.log(JSON.stringify({loggedIn:true}))
-else{let i='';process.stdin.on('data',d=>i+=d).on('end',()=>{fs.writeFileSync('stdin-seen.md',i)
-console.log(JSON.stringify({type:'result',is_error:false,result:'ok',structured_output:JSON.parse(fs.readFileSync(process.env.FIXTURE_PLAN,'utf8')),total_cost_usd:0}))})}
+else{let i='';process.stdin.on('data',d=>i+=d).on('end',()=>{fs.writeFileSync('stdin-seen.md',i);fs.writeFileSync('args-seen.json',JSON.stringify(a))
+const out=(o)=>console.log(JSON.stringify(o))
+if(i.startsWith('Draft the'))out({type:'result',is_error:false,result:'',session_id:'fake-session',structured_output:JSON.parse(fs.readFileSync(process.env.FIXTURE_PITCH,'utf8')),total_cost_usd:0})
+else if(i.includes('storyboard writer'))out({type:'result',is_error:false,result:'ok',structured_output:JSON.parse(fs.readFileSync(process.env.FIXTURE_PLAN,'utf8')),total_cost_usd:0})
+else{const reply='**What works:** the umbrella image.\\n\\n- Fatal: nothing stops her.\\n- Major: this is close to [Kimi ni Todoke](https://anilist.co/manga/33378).'
+for(const w of reply.match(/.{1,12}/gs))out({type:'stream_event',event:{type:'content_block_delta',delta:{type:'text_delta',text:w}}})
+out({type:'result',is_error:false,result:reply,session_id:'fake-session',total_cost_usd:0.01})}})}
 `,
 );
 const codex = join(home, "codex-fixture.cjs");
@@ -108,6 +157,7 @@ const app = await _electron.launch({
     CLAUDE_BIN: claude,
     CODEX_BIN: codex,
     FIXTURE_PLAN: join(home, "plan.json"),
+    FIXTURE_PITCH: join(home, "pitch.json"),
   },
 });
 const shots = process.env.MRAI_SHOTS;
@@ -123,11 +173,25 @@ try {
   await click("New project");
   await page.locator("dialog input").fill("未来 Test");
   await click("Create project");
-  await page
-    .getByLabel("Premise")
-    .fill("A girl waits on a school roof in the rain.");
-  await click("Save changes");
   const story = page.locator(".storyDesk");
+  // editor chat (opens first), then the 企画書 into the bible
+  await story
+    .getByLabel("Message to the editor")
+    .fill("A one-shot about a girl waiting on a roof in the rain.");
+  await click("Send");
+  await story
+    .locator(".msg.editor")
+    .getByRole("link", { name: "Kimi ni Todoke" })
+    .waitFor();
+  await click("Draft 企画書 + scores");
+  await story.getByText("Not ready", { exact: true }).waitFor();
+  await story.getByText(/Fatal · No obstacle/).waitFor();
+  await click("Use this 企画書 for the story bible");
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll("textarea")].some((t) =>
+      t.value.startsWith("Aoi waits on the roof"),
+    ),
+  );
   // bible and cast
   await story.getByRole("tab", { name: "Bible and cast" }).click();
   await story.getByLabel("Tone").fill("quiet, melancholy");
@@ -191,7 +255,16 @@ try {
   const asked = await readFile(join(jobs, planDir, "stdin-seen.md"), "utf8");
   assert.match(asked, /Aoi: .*Look: short black bob/);
   assert.match(asked, /quiet, melancholy/);
-  assert.match(asked, /A girl waits on a school roof/);
+  assert.match(asked, /Aoi waits on the roof/);
+  const chatDir = (await readdir(jobs)).find((d) => d.includes("-chat-"));
+  const chatArgs = JSON.parse(
+    await readFile(join(jobs, chatDir, "args-seen.json"), "utf8"),
+  );
+  assert.ok(
+    chatArgs.includes("WebSearch,WebFetch") &&
+      chatArgs.includes("--append-system-prompt"),
+  );
+  assert.equal(project.pitch.verdict, "not-ready");
   const layoutFile = (await readdir(join(folder, "pages"))).find((f) =>
     f.endsWith(".json"),
   );

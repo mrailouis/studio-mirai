@@ -15,6 +15,8 @@ export type Task = {
   dir: string;
   signal: AbortSignal;
   report: (progress: number) => Promise<void>;
+  // live text for the UI (chat replies); not persisted
+  stream?: (text: string) => void;
 };
 export const fake = async ({ dir, signal, report }: Task) => {
   for (let i = 1; i <= 9; i++) {
@@ -43,7 +45,9 @@ export class Runner {
     for (const entry of await readdir(this.root, { withFileTypes: true })) {
       if (
         !entry.isDirectory() ||
-        !/^\d+-(?:fake|scene|stage|plan|name)-[a-f0-9-]{36}$/.test(entry.name)
+        !/^\d+-(?:fake|scene|stage|plan|name|chat)-[a-f0-9-]{36}$/.test(
+          entry.name,
+        )
       )
         continue;
       const file = join(this.root, entry.name, "status.json");
@@ -62,7 +66,7 @@ export class Runner {
     chapter?: string;
     label?: string;
     // job kind in the folder name, and the file that must exist when it succeeds
-    kind?: "scene" | "stage" | "plan" | "name";
+    kind?: "scene" | "stage" | "plan" | "name" | "chat";
     expect?: string;
     request: unknown;
     run: (task: Task) => Promise<void>;
@@ -123,11 +127,19 @@ export class Runner {
         try {
           item.status = "running";
           await report(0);
+          let last = 0;
+          const emit = this.emit;
           await (options?.run ?? this.provider)({
             id: item.id,
             dir,
             signal,
             report,
+            stream(text: string) {
+              const now = Date.now();
+              if (now - last < 120) return;
+              last = now;
+              emit({ ...item, partial: text.slice(-20000) });
+            },
           });
           signal.throwIfAborted();
           if (

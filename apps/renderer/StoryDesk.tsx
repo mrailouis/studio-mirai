@@ -18,6 +18,7 @@ import {
 } from "../../packages/core/plan";
 import { newPage, layout, bbox, type Page } from "../../packages/core/layout";
 import i18n from "../../packages/i18n";
+import { EditorDesk } from "./EditorDesk";
 const t = (k: string, v: Record<string, unknown> = {}) =>
   String(i18n.t(k, v as never));
 type Props = {
@@ -833,28 +834,32 @@ function Board({ s, call, busy }: Props) {
   );
 }
 export function StoryDesk(props: Props) {
-  const [tab, setTab] = useState<"chapters" | "bible" | "poses" | "board">(
-    "chapters",
-  );
+  const [tab, setTab] = useState<
+    "editor" | "chapters" | "bible" | "poses" | "board"
+  >("editor");
   if (!props.s.project) return null;
   return (
     <section className="storyDesk">
       <div className="line divider">
         <h2>{t("planning")}</h2>
         <div className="stageTabs" role="tablist" aria-label={t("planning")}>
-          {(["chapters", "bible", "poses", "board"] as const).map((k) => (
-            <button
-              key={k}
-              role="tab"
-              aria-selected={tab === k}
-              onClick={() => setTab(k)}
-            >
-              {t("tab_" + k)}
-            </button>
-          ))}
+          {(["editor", "chapters", "bible", "poses", "board"] as const).map(
+            (k) => (
+              <button
+                key={k}
+                role="tab"
+                aria-selected={tab === k}
+                onClick={() => setTab(k)}
+              >
+                {t("tab_" + k)}
+              </button>
+            ),
+          )}
         </div>
       </div>
-      {tab === "chapters" ? (
+      {tab === "editor" ? (
+        <EditorDesk {...props} />
+      ) : tab === "chapters" ? (
         <Chapters {...props} />
       ) : tab === "bible" ? (
         <Bible {...props} />

@@ -135,7 +135,12 @@ function App() {
         next.project &&
         (next.folder !== s.folder ||
           input.type === "save" ||
-          input.type === "load")
+          input.type === "load" ||
+          // the saved story notes changed elsewhere (e.g. a 企画書 applied) and nothing is being edited
+          (!dirty &&
+            (next.project.name !== p?.name ||
+              next.project.bible.premise !== p?.bible.premise ||
+              next.project.direction !== p?.direction)))
       )
         write({
           name: next.project.name,

@@ -24,6 +24,8 @@ import { layout, bbox } from "../../packages/core/layout.ts";
 import { findPaper } from "../../packages/core/paper.ts";
 import { stageNames } from "../../packages/core/stages.ts";
 import { Planning, type ProjectView } from "../../packages/jobs/planning.ts";
+import { Editor } from "../../packages/jobs/editor.ts";
+import { editorBrief } from "../../packages/core/editor.ts";
 import {
   templateForCount,
   shotText,
@@ -59,7 +61,8 @@ export function service(
   let scenes: Scenes | undefined,
     pages: Pages | undefined,
     stages: Stages | undefined,
-    planning: Planning | undefined;
+    planning: Planning | undefined,
+    editor: Editor | undefined;
   let runner: Runner | undefined,
     original = "",
     loaded = false;
@@ -171,6 +174,84 @@ export function service(
           x.id === pageId ? chapterPage.parse(patch(x)) : x,
         ),
       });
+      if (
+        r.type === "editorLoad" ||
+        r.type === "editorSend" ||
+        r.type === "editorPitch" ||
+        r.type === "editorScan" ||
+        r.type === "pitchApply"
+      ) {
+        if (!s.project || !editor || !runner) return { ...s, error: "invalid" };
+        const t = await editor.thread(r.thread);
+        const brief = async () =>
+          editorBrief({
+            stage: t.stage,
+            project: {
+              name: s.project!.name,
+              premise: s.project!.bible.premise,
+              themes: s.project!.bible.themes,
+              tone: s.project!.bible.tone,
+              style: s.project!.bible.style,
+              cast: s.project!.characters.map((c) => ({
+                name: c.name,
+                profile: c.profile,
+              })),
+            },
+            library: await editor!.library(),
+            language: languageName(s.settings.locale),
+          });
+        const busy =
+          runner.pending.size > 0 &&
+          [...s.jobs].some(
+            (j) =>
+              j.label?.endsWith("|" + r.thread) &&
+              ["queued", "running"].includes(j.status),
+          );
+        if (r.type === "editorSend") {
+          if (busy) return { ...s, error: "busy" };
+          await editor.chat(
+            r.thread,
+            r.text,
+            await brief(),
+            runner,
+            s.settings.claude,
+          );
+        } else if (r.type === "editorPitch") {
+          if (busy) return { ...s, error: "busy" };
+          await editor.draftPitch(
+            r.thread,
+            await brief(),
+            runner,
+            s.settings.claude,
+          );
+        } else if (r.type === "editorScan") {
+          if (busy) return { ...s, error: "busy" };
+          await editor.scan(r.thread, await brief(), runner, s.settings.claude);
+        } else if (r.type === "pitchApply") {
+          if (!t.pitch) return { ...s, error: "invalid" };
+          const p = t.pitch;
+          if (
+            !(await writeProject({
+              ...s.project,
+              pitch: p,
+              bible: {
+                ...s.project.bible,
+                premise: p.premise,
+                themes: p.themes,
+                tone: p.tone || s.project.bible.tone,
+              },
+            }))
+          )
+            return { ...s, error: "conflict" };
+        }
+        return {
+          ...s,
+          editor: {
+            thread: await editor.thread(r.thread),
+            library: await editor.library(),
+          },
+        };
+      }
       if (
         r.type === "chapterPlan" ||
         r.type === "chapterSave" ||
@@ -570,6 +651,24 @@ export function service(
             !["failed", "interrupted", "cancelled"].includes(previous.status))
         )
           return { ...s, error: "invalid" };
+        if (
+          previous?.label &&
+          /^(editor|pitch|scan)\|/.test(previous.label) &&
+          s.folder
+        ) {
+          const saved = JSON.parse(
+            await readFile(
+              join(
+                s.folder,
+                "jobs",
+                previous.time + "-chat-" + previous.id,
+                "request.json",
+              ),
+              "utf8",
+            ),
+          );
+          return handle(saved);
+        }
         if (previous?.chapter && s.folder && s.project) {
           const kind = previous.label === "plan" ? "plan" : "name";
           const saved = JSON.parse(
@@ -649,6 +748,7 @@ export function service(
           pages = undefined;
           stages = undefined;
           planning = undefined;
+          editor = undefined;
           delete s.stages;
           delete s.scenes;
           delete s.pages;
@@ -714,6 +814,7 @@ export function service(
         await sheets.restore();
         pages = sheets;
         planning = new Planning(folder);
+        editor = new Editor(join(folder, "editor"));
         stages = new Stages(join(folder, "pages"));
         delete s.stages;
         s.pages = sheets.all;

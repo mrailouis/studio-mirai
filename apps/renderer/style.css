@@ -989,3 +989,155 @@ progress {
 .storyDesk small:before {
   display: none;
 }
+/* Editor agent (M7) */
+.editorDesk {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
+  gap: 22px;
+  margin-block: 15px;
+}
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.messages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding-inline-end: 4px;
+}
+.msg {
+  border: var(--rule);
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: #fff;
+  line-height: 1.55;
+}
+.msg.user {
+  background: #f1eee6;
+  margin-inline-start: 12%;
+}
+.msg.editor {
+  margin-inline-end: 4%;
+  border-inline-start: 3px solid var(--red);
+}
+.msg.pending {
+  opacity: 0.85;
+}
+.msg p,
+.msg ul,
+.msg ol {
+  margin: 0 0 8px;
+}
+.msg ul,
+.msg ol {
+  padding-inline-start: 20px;
+}
+.msg h4 {
+  margin: 8px 0 4px;
+}
+.msg a {
+  color: #1f5f8b;
+  overflow-wrap: anywhere;
+}
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.composer .actions {
+  flex-wrap: wrap;
+  margin-top: 0;
+}
+.editorSide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pitch {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pitch h3,
+.pitch h4 {
+  margin: 4px 0 0;
+}
+.pitch ul,
+.pitch ol {
+  margin: 0;
+  padding-inline-start: 18px;
+  font-size: 13px;
+}
+.logline {
+  font-style: italic;
+}
+.verdict {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #eee;
+}
+.verdict.not-ready {
+  background: #f6d9d6;
+  color: #8c1d14;
+}
+.verdict.promising {
+  background: #f8ecc9;
+  color: #6b4f00;
+}
+.verdict.ready-to-plot {
+  background: #d8efd7;
+  color: #1d5c1a;
+}
+.scores {
+  display: grid;
+  gap: 4px;
+}
+.score {
+  display: grid;
+  grid-template-columns: 110px 1fr 24px;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.score meter {
+  width: 100%;
+}
+.risks li,
+.comparables li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+.risks li.fatal strong,
+.comparables li.near-copy strong {
+  color: #a3241b;
+}
+.risks li.major strong {
+  color: #8a5a00;
+}
+.fix {
+  color: #3d6b3a;
+}
+.library {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+@media (max-width: 950px) {
+  .editorDesk {
+    grid-template-columns: 1fr;
+  }
+}

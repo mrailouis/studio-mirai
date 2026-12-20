@@ -6,6 +6,8 @@ import { paper } from "./paper.ts";
 import { profile } from "./materials.ts";
 import { templateIds } from "./templates.ts";
 import { chapter } from "./plan.ts";
+import { thread, reference } from "./editor.ts";
+const threadId = z.string().regex(/^[a-z0-9-]{1,40}$/);
 import { stageRequest, stageStore, stageNames, printStages } from "./stages.ts";
 const paperId = z.string().regex(/^[a-z0-9-]{1,40}$/);
 export const preferences = z.object({
@@ -111,6 +113,15 @@ export const request = z.discriminatedUnion("type", [
   z.object({ type: z.literal("namePreview"), version: z.uuid() }),
   z.object({ type: z.literal("boardStatus"), chapter: z.uuid() }),
   z.object({
+    type: z.enum(["editorLoad", "editorPitch", "editorScan", "pitchApply"]),
+    thread: threadId,
+  }),
+  z.object({
+    type: z.literal("editorSend"),
+    thread: threadId,
+    text: z.string().trim().min(1).max(8000),
+  }),
+  z.object({
     type: z.literal("bibleSave"),
     themes: z.array(z.string().max(80)).max(30),
     tone: z.string().max(400),
@@ -138,8 +149,12 @@ export const job = z.object({
   page: z.uuid().optional(),
   chapter: z.uuid().optional(),
   label: z.string().max(120).optional(),
+  // streamed chat text while a job runs
+  partial: z.string().max(20000).optional(),
   detail: z.string().optional(),
-  reason: z.enum(["missing", "timeout", "failure", "refused", "limit"]).optional(),
+  reason: z
+    .enum(["missing", "timeout", "failure", "refused", "limit"])
+    .optional(),
 });
 const detection = z.object({
   path: z.string().optional(),
@@ -150,6 +165,7 @@ export const state = z.object({
   scenes: z.array(scene).optional(),
   pages: z.array(page).optional(),
   stages: stageStore.optional(),
+  editor: z.object({ thread, library: z.array(reference) }).optional(),
   // per chapter page: panels in its layout and how many have each stage
   board: z
     .record(
