@@ -105,9 +105,9 @@ try {
   await page.getByRole("button", { name: "Saved", exact: true }).waitFor();
   const panelBox = page.locator(".stagePanel");
   for (const [tab, label] of [
-    ["Blue lines", "Draw Blue lines · Codex"],
-    ["Pencils", "Draw Pencils · Codex"],
-    ["Ink", "Draw Ink · Codex"],
+    ["Blue lines", "Draw blue lines"],
+    ["Pencils", "Draw pencils"],
+    ["Ink", "Draw ink"],
   ]) {
     await panelBox.getByRole("tab", { name: tab }).click();
     await click(label);
@@ -115,12 +115,12 @@ try {
     await panelBox.locator(".stageImage img.over").waitFor();
   }
   console.log(await panelBox.locator("figcaption").innerText());
-  await panelBox.getByText(/Lined up · drift/).waitFor();
+  await panelBox.getByText(/Aligned, drift/).waitFor();
   // pin edit on the ink
   await page.getByLabel("Note for a pin").fill("Heavier blacks here");
   await panelBox.locator(".stageImage").click({ position: { x: 40, y: 20 } });
   await panelBox.locator(".pinList li").waitFor();
-  await click("Edit · Codex");
+  await click("Apply edit");
   await panelBox.locator(".versionList li").nth(1).waitFor();
   // show the ink on the page and look at it at real size
   await page.getByLabel("Show on page").selectOption("ink");
@@ -143,7 +143,7 @@ try {
   // print the ink stage and a transfer sheet
   for (const what of ["ink", "transfer"]) {
     await page.getByLabel("What to print").selectOption(what);
-    await click("Print · fit to ISO A4 plain (PDF)");
+    await click("Fit to ISO A4 plain (PDF)");
     await page
       .locator(".exported code")
       .filter({ hasText: "-" + what })

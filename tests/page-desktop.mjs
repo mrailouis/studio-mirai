@@ -99,7 +99,7 @@ try {
   near(doc.getPage(0).getWidth(), mmPt(257));
   near(doc.getPage(0).getHeight(), mmPt(364));
   // fit to A4
-  await click("Print · fit to ISO A4 plain (PDF)");
+  await click("Fit to ISO A4 plain (PDF)");
   await page.waitForFunction(
     (p) => document.querySelector(".exported code")?.textContent !== p,
     truePath,

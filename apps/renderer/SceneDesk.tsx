@@ -453,10 +453,15 @@ function Editor({ sc, api, call, s, busy }: Props & { sc: Scene }) {
                     aria-pressed={id === v.id}
                     onClick={() => selectAsset(v.id)}
                   >
-                    <b>{nameOf(v.id)}</b> ← {nameOf(v.parent || sc.refs[0])} ·{" "}
+                    <b>{nameOf(v.id)}</b>{" "}
+                    <small>
+                      {i18n.t("fromVersion", {
+                        name: nameOf(v.parent || sc.refs[0]),
+                      })}
+                    </small>{" "}
                     {v.instruction}
-                    {v.star ? " ★" : ""}
-                    {v.id === sc.approved ? " ✓" : ""}
+                    {v.star && <Star fill="currentColor" />}
+                    {v.id === sc.approved && <Check />}
                   </button>
                 </li>
               ))}
@@ -552,7 +557,7 @@ function Editor({ sc, api, call, s, busy }: Props & { sc: Scene }) {
         </button>
         {active && (
           <p role="status">
-            {t(active.status)} · {active.progress}%
+            {t(active.status)} {active.progress}%
           </p>
         )}
         {s.jobs

@@ -304,7 +304,7 @@ try {
     "Aoi waits on the roof for the senior who lent her an umbrella.",
   );
   await click("Draft world and cast");
-  await story.getByText(/Major · No antagonist/).waitFor();
+  await story.locator("li.major").filter({ hasText: "No antagonist" }).waitFor();
   await proceed("Target magazine").click();
   await heading("3. Target magazine");
   let p = await project();
@@ -328,7 +328,7 @@ try {
   await heading("5. Plot");
   await click("Plan with Claude");
   await story.locator(".beats li").first().waitFor();
-  await click("Review plot · editor");
+  await click("Review plot");
   await story.getByText("Hook too late").first().waitFor();
   await proceed("Storyboards").click();
   // 6. storyboards: blue for every page, then pencil over each blue
@@ -383,7 +383,7 @@ try {
     .fill("She finally leaves the roof.");
   await click("Save note");
   await story.getByRole("button", { name: "Ending idea" }).waitFor();
-  await click("Aoi · 1");
+  await click("Aoi 1");
   await story.locator(".docView img").waitFor();
   for (const f of [
     "01 Pitch.md",

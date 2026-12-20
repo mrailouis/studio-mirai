@@ -74,7 +74,7 @@ export function CharacterSheets(props: Props & { toWorld: () => void }) {
               >
                 <PenLine />
                 {job
-                  ? t(job.status) + " · " + job.progress + "%"
+                  ? t(job.status) + " " + job.progress + "%"
                   : t(c.sheets.length ? "sheetAnother" : "refSheetDraw")}
               </button>
             </article>
@@ -130,7 +130,6 @@ export function Guide(props: Props) {
             );
           })}
         </ol>
-        <small>{t("guideSaved")}</small>
       </nav>
       <section className="guideMain">
         <header className="line divider">
@@ -141,13 +140,6 @@ export function Guide(props: Props) {
         </header>
         <div className="guideHow">
           <p>{t("pre_" + step + "_what")}</p>
-          <ol>
-            {t("pre_" + step + "_do")
-              .split("|")
-              .map((x, n) => (
-                <li key={n}>{x}</li>
-              ))}
-          </ol>
         </div>
         <div className="guideBody">
           {step === "concept" && (
@@ -191,8 +183,8 @@ export function Guide(props: Props) {
                   {c.ok ? <Check /> : <Circle />}
                   <span>
                     {t(c.key)}
-                    {!c.ok && c.detail ? " · " + c.detail : ""}
-                    {!c.ok && !c.need ? " · " + t("pre_optional") : ""}
+                    {!c.ok && c.detail ? ": " + c.detail : ""}
+                    {!c.ok && !c.need ? " (" + t("pre_optional") + ")" : ""}
                   </span>
                 </li>
               ))}

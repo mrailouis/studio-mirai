@@ -7,4 +7,11 @@ contextBridge.exposeInMainWorld("studio", {
     ipcRenderer.on("progress", listener);
     return () => ipcRenderer.removeListener("progress", listener);
   },
+  onMenu: (fn) => {
+    const listener = (_: unknown, action: unknown) => {
+      if (typeof action === "string") fn(action);
+    };
+    ipcRenderer.on("menu", listener);
+    return () => ipcRenderer.removeListener("menu", listener);
+  },
 } satisfies Bridge);

@@ -7,6 +7,19 @@ import type { RoutePlan, StoredReview } from "../../packages/core/review";
 import i18n from "../../packages/i18n";
 const t = (k: string, v: Record<string, unknown> = {}) =>
   String(i18n.t(k, v as never));
+/** Severity as a small badge before the issue text. */
+export function Sev({ s }: { s: "fatal" | "major" | "minor" }) {
+  return (
+    <span
+      className={
+        "verdict sev " +
+        (s === "fatal" ? "not-ready" : s === "major" ? "promising" : "")
+      }
+    >
+      {t("sev_" + s)}
+    </span>
+  );
+}
 type Props = {
   api: Bridge;
   s: State;
@@ -112,8 +125,9 @@ function PitchCard({
       </div>
       <p className="logline">{p.logline}</p>
       <small>
-        {t("demo_" + p.demographic)} · {t("format_" + p.format)} ·{" "}
-        {p.genres.join(", ")}
+        {[t("demo_" + p.demographic), t("format_" + p.format), ...p.genres].join(
+          ", ",
+        )}
       </small>
       <div className="scores">
         {(Object.keys(p.scores) as (keyof Pitch["scores"])[]).map((k) => (
@@ -127,10 +141,10 @@ function PitchCard({
           .map((r, i) => (
             <li key={i} className={r.severity}>
               <strong>
-                {t("sev_" + r.severity)} · {r.issue}
+                <Sev s={r.severity} /> {r.issue}
               </strong>
               <span>{r.why}</span>
-              <span className="fix">→ {r.fix}</span>
+              <span className="fix">{r.fix}</span>
             </li>
           ))}
       </ul>
@@ -159,9 +173,20 @@ function PitchCard({
                     c.title
                   )}
                 </strong>{" "}
-                · {t("close_" + c.closeness)}
+                <span
+                  className={
+                    "verdict " +
+                    (c.closeness === "near-copy"
+                      ? "not-ready"
+                      : c.closeness === "close"
+                        ? "promising"
+                        : "")
+                  }
+                >
+                  {t("close_" + c.closeness)}
+                </span>
                 <span>{c.overlap}</span>
-                <span className="fix">→ {c.differ}</span>
+                <span className="fix">{c.differ}</span>
               </li>
             ))}
           </ul>
@@ -173,7 +198,7 @@ function PitchCard({
           <ul>
             {p.targets.map((x, i) => (
               <li key={i}>
-                <strong>{x.name}</strong> ({x.pages}) · {x.why}
+                <strong>{x.name}</strong> ({x.pages}): {x.why}
               </li>
             ))}
           </ul>
@@ -224,9 +249,9 @@ function ScaffoldCard({
           .map((r, i) => (
             <li key={i} className={r.severity}>
               <strong>
-                {t("sev_" + r.severity)} · {r.issue}
+                <Sev s={r.severity} /> {r.issue}
               </strong>
-              <span className="fix">→ {r.fix}</span>
+              <span className="fix">{r.fix}</span>
             </li>
           ))}
       </ul>
@@ -234,9 +259,9 @@ function ScaffoldCard({
       {sc.cast.map((c) => (
         <div key={c.name} className="castCard">
           <strong>
-            {c.name} · {t("role_c_" + c.role)}
+            {c.name} <span className="verdict">{t("role_c_" + c.role)}</span>
           </strong>
-          <small>{[c.age, c.height].filter(Boolean).join(" · ")}</small>
+          <small>{[c.age, c.height].filter(Boolean).join(", ")}</small>
           <span>
             {t("wants")}: {c.want}
           </span>
@@ -263,7 +288,7 @@ function ScaffoldCard({
           <ul>
             {sc.world.locations.map((l) => (
               <li key={l.name}>
-                <strong>{l.name}</strong> · {l.description}
+                <strong>{l.name}</strong>: {l.description}
               </li>
             ))}
           </ul>
@@ -335,9 +360,10 @@ export function ReviewCard({
         {(compact ? issues.slice(0, 3) : issues).map((x, i) => (
           <li key={i} className={x.severity}>
             <strong>
-              {t("sev_" + x.severity)} · {x.where} · {x.issue}
+              <Sev s={x.severity} /> {x.where ? x.where + ": " : ""}
+              {x.issue}
             </strong>
-            <span className="fix">→ {x.fix}</span>
+            <span className="fix">{x.fix}</span>
           </li>
         ))}
       </ul>
@@ -382,13 +408,18 @@ function RouteCard({
               </a>
             ) : (
               x.name
-            )}{" "}
-            · {x.publisher}
+            )}
           </strong>
           <small>
-            {t("kind_" + x.kind)} · {x.pages} {t("pagesWord")}
-            {x.deadline ? " · " + t("deadline") + " " + x.deadline : ""}
-            {x.verify ? " · " + t("toVerify") : ""}
+            {[
+              x.publisher,
+              t("kind_" + x.kind),
+              x.pages + " " + t("pagesWord"),
+              x.deadline ? t("deadline") + " " + x.deadline : "",
+              x.verify ? t("toVerify") : "",
+            ]
+              .filter(Boolean)
+              .join(", ")}
           </small>
           <span>{x.fit}</span>
           <span className="fix">{x.requirements}</span>
@@ -407,9 +438,9 @@ function RouteCard({
               .map((r, i) => (
                 <li key={i} className={r.severity}>
                   <strong>
-                    {t("sev_" + r.severity)} · {r.issue}
+                    <Sev s={r.severity} /> {r.issue}
                   </strong>
-                  <span className="fix">→ {r.fix}</span>
+                  <span className="fix">{r.fix}</span>
                 </li>
               ))}
           </ul>
@@ -449,7 +480,6 @@ export function PlannerSwitch({
           {provider === "claude" ? "Claude" : "Codex"}
         </button>
       ))}
-      {!compact && <small>{t("plannerKeepsHistory")}</small>}
     </div>
   );
 }
@@ -494,15 +524,6 @@ export function EditorDesk({
         {!hideSwitch && (
           <PlannerSwitch s={s} call={call} disabled={busy || !!running} />
         )}
-        <p className="chatIntro">
-          {t(
-            concept
-              ? "editorIntro"
-              : thread === "route"
-                ? "routeIntro"
-                : "settingsIntro",
-          )}
-        </p>
         <div className="messages" aria-live="polite">
           {messages.map((m, i) => (
             <div key={i} className={"msg " + m.role}>
@@ -517,7 +538,6 @@ export function EditorDesk({
           {running && (
             <div className="msg editor pending">
               <small>
-                {t("editorName")} ·{" "}
                 {t(
                   kind === "pitch"
                     ? "draftingPitch"
@@ -673,8 +693,13 @@ export function EditorDesk({
               ) : null}
               <small>
                 {" "}
-                · {r.year ?? "?"} · {r.genres.slice(0, 3).join(", ")}
-                {r.popularity ? " · ♥ " + r.popularity.toLocaleString() : ""}
+                {[
+                  r.year,
+                  ...r.genres.slice(0, 3),
+                  r.popularity ? "♥ " + r.popularity.toLocaleString() : "",
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
               </small>
             </li>
           ))}

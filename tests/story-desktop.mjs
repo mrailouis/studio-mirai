@@ -241,7 +241,7 @@ try {
   await click("Create project");
   const story = page.locator(".storyDesk");
   // the individual tools: editor chat, then the 企画書 into the bible
-  await story.getByRole("tab", { name: "Editor (企画)" }).click();
+  await story.getByRole("tab", { name: "Editor", exact: true }).click();
   await story
     .getByLabel("Message to the editor")
     .fill("A one-shot about a girl waiting on a roof in the rain.");
@@ -252,7 +252,7 @@ try {
     .waitFor();
   await click("Draft 企画書 + scores");
   await story.getByText("Not ready", { exact: true }).waitFor();
-  await story.getByText(/Fatal · No obstacle/).waitFor();
+  await story.locator("li.fatal").filter({ hasText: "No obstacle" }).waitFor();
   await click("Use this 企画書 for the story bible");
   await page.waitForFunction(() =>
     [...document.querySelectorAll("textarea")].some((t) =>
@@ -268,7 +268,7 @@ try {
   await click("Send");
   await story.locator(".msg.editor").first().waitFor();
   await click("Draft world and cast");
-  await story.getByText(/Major · No antagonist/).waitFor();
+  await story.locator("li.major").filter({ hasText: "No antagonist" }).waitFor();
   await click("Use this world and cast");
   await story.locator(".castBlock").filter({ hasText: "Aoi" }).waitFor();
   await story.getByLabel("Tone", { exact: true }).fill("quiet, melancholy");
@@ -287,7 +287,7 @@ try {
   await story
     .locator(".castBlock")
     .first()
-    .getByRole("button", { name: "Reference sheet · Codex" })
+    .getByRole("button", { name: "Draw reference sheet" })
     .click();
   await story.locator(".castBlock .sheetThumb img").first().waitFor();
   // poses
@@ -309,7 +309,7 @@ try {
   );
   await click("Plan with Claude");
   await story
-    .getByRole("heading", { name: /Chapter 1 · Rain on the Roof/ })
+    .getByRole("heading", { name: /Chapter 1: Rain on the Roof/ })
     .waitFor();
   await story.locator(".chapterPage").nth(1).waitFor();
   await story.locator(".beat.ten").waitFor();
@@ -317,7 +317,7 @@ try {
   await story
     .locator(".chapterPage")
     .first()
-    .getByRole("button", { name: "Name sketch · Codex" })
+    .getByRole("button", { name: "Draw name sketch" })
     .click();
   await story
     .locator(".chapterPage")
@@ -326,10 +326,10 @@ try {
     .waitFor();
   await story.locator(".chapterPage").nth(1).locator("svg.nameThumb").waitFor();
   // plot review, name review, ネームOK
-  await click("Review plot · editor");
+  await click("Review plot");
   await story
     .locator(".chapterView > .review")
-    .getByText(/Major · p\.1 · Hook too late/)
+    .locator("li.major").filter({ hasText: "p.1: Hook too late" })
     .waitFor();
   await story
     .locator(".chapterPage")

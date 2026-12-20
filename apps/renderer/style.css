@@ -141,68 +141,56 @@ footer {
 header.appBar {
   flex: none;
   height: var(--bar-h);
-  padding-inline: var(--s3);
-  gap: var(--s3);
+  padding-inline: var(--s2) 6px;
+  gap: var(--s1);
   background: var(--bg-bar);
   border-bottom: 1px solid #141414;
-  box-shadow: 0 1px 0 #2f2f2f;
   user-select: none;
   min-width: 0;
+}
+/* macOS: hidden title bar; the bar is the window's drag handle */
+.macFrame header.appBar {
+  padding-inline-start: 84px;
+  -webkit-app-region: drag;
+}
+.macFrame header.appBar :is(button, select, input, a) {
+  -webkit-app-region: no-drag;
 }
 .appBarSpacer {
   flex: 1;
 }
+/* app icon: a small vermilion tile with the 未来 seal */
 .logo {
-  gap: var(--s2);
+  gap: 10px;
   flex: none;
+  padding-inline: var(--s1) var(--s2);
 }
 .logo b {
   display: grid;
   place-items: center;
   width: 22px;
   height: 22px;
-  background: var(--accent);
+  background: linear-gradient(160deg, #e0504a, #b92f2f);
   color: #fff;
   font:
     700 9px/1 "Hiragino Mincho ProN",
     "Yu Mincho",
     serif;
   writing-mode: vertical-rl;
-  border-radius: 3px;
+  border-radius: 5px;
   letter-spacing: -0.5px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 .logo strong {
-  font: 700 12px var(--font-ui);
-  letter-spacing: 0.08em;
-  color: var(--text);
-}
-.logo span {
-  font-size: 11px;
-  color: var(--text-3);
-  letter-spacing: 0.1em;
-  border-inline-start: 1px solid var(--line);
-  padding-inline-start: var(--s2);
-}
-.appBar:has(.projectName) .logo span {
-  display: none;
-}
-.appBar .back {
-  height: 26px;
-  padding: 0 var(--s2);
+  font: 600 12px var(--font-ui);
+  letter-spacing: 0.06em;
   color: var(--text-2);
-  font-weight: 500;
-  border-inline-start: 1px solid var(--line);
-  border-radius: 0;
-  margin-inline-start: var(--s1);
-  padding-inline-start: var(--s3);
 }
-.appBar .back:hover:not(:disabled) {
-  color: var(--text);
-  background: transparent;
-}
-.appBar .back svg.lucide {
-  width: 14px;
-  height: 14px;
+.appBar .home {
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  border-radius: var(--r);
 }
 .projectName {
   font: 600 13px var(--font-ui);
@@ -213,15 +201,18 @@ header.appBar {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  padding-inline-start: var(--s3);
-  border-inline-start: 1px solid var(--line);
+  padding-inline: var(--s2) var(--s3);
   line-height: 20px;
+  border-inline-end: 1px solid var(--line);
+  flex: 0 1 auto;
+  min-width: 40px;
 }
+/* workspace switcher: quiet Spectrum tabs */
 .workspaces {
   display: flex;
   align-self: stretch;
-  gap: var(--s1);
-  margin-inline-start: var(--s3);
+  gap: 2px;
+  padding-inline-start: var(--s2);
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -229,7 +220,7 @@ header.appBar {
 .workspaces button {
   height: 100%;
   min-height: 0;
-  padding: 0 var(--s3);
+  padding: 0 10px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -237,7 +228,16 @@ header.appBar {
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
-  box-shadow: inset 0 -2px 0 transparent;
+  position: relative;
+}
+.workspaces button::after {
+  content: "";
+  position: absolute;
+  inset-inline: 10px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 1px 1px 0 0;
+  background: transparent;
 }
 .workspaces button:hover:not(:disabled) {
   background: transparent;
@@ -245,21 +245,9 @@ header.appBar {
 }
 .workspaces button[aria-selected="true"] {
   color: var(--text);
-  box-shadow: inset 0 -2px 0 var(--accent);
 }
-.appBar .language {
-  height: 26px;
-  min-height: 0;
-  padding: 0 24px 0 var(--s2);
-  background-color: transparent;
-  border-color: transparent;
-  color: var(--text-2);
-  font-size: 12px;
-  width: auto;
-}
-.appBar .language:hover {
-  background-color: var(--bg-hover);
-  color: var(--text);
+.workspaces button[aria-selected="true"]::after {
+  background: var(--text);
 }
 main {
   flex: 1;
@@ -267,9 +255,6 @@ main {
   overflow: auto;
   width: 100%;
   margin: 0;
-}
-main.start {
-  padding: var(--s5) max(5%, calc((100% - 1040px) / 2)) var(--s5);
 }
 main.project {
   display: flex;
@@ -296,8 +281,6 @@ footer {
   color: var(--text-3);
   gap: 6px;
   margin: 0;
-  justify-content: center;
-  padding: 6px var(--s4);
 }
 footer svg.lucide {
   width: 12px;
@@ -306,12 +289,47 @@ footer svg.lucide {
 footer.statusBar {
   justify-content: flex-start;
   height: 24px;
-  padding: 0 var(--s3);
+  padding: 0 var(--s1) 0 var(--s3);
   background: var(--bg-bar);
   border-top: 1px solid #141414;
 }
+.languagePick {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+  margin: 0 0 0 auto;
+  padding-inline-start: 6px;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.statusPath + .languagePick {
+  margin-inline-start: var(--s3);
+}
+.languagePick:hover {
+  color: var(--text);
+}
+footer .language {
+  height: 20px;
+  min-height: 0;
+  width: auto;
+  padding: 0 20px 0 4px;
+  background-color: transparent;
+  border-color: transparent;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  background-position:
+    calc(100% - 10px) 50%,
+    calc(100% - 6px) 50%;
+}
+footer .language:hover:not(:disabled) {
+  border-color: transparent;
+  background-color: var(--bg-hover);
+}
 .statusPath {
   margin-inline-start: auto;
+  min-width: 0;
   color: var(--text-3);
   white-space: nowrap;
   overflow: hidden;
@@ -474,14 +492,24 @@ option {
   border-color: #4a3333;
   color: #a08585;
 }
+/* one icon size and weight everywhere; dense toolbars step down to 14px */
 svg.lucide {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
-  stroke-width: 1.75;
+  stroke-width: 1.5;
+}
+button:not(.icon):not(.primary) > svg.lucide {
+  color: var(--text-2);
+}
+button:not(.icon):not(.primary):hover:not(:disabled) > svg.lucide {
+  color: var(--text);
+}
+:is(.toolGroup, .sceneBar, .stageTabs, .chapterPage .actions, .poseList, .realBar) svg.lucide {
+  width: 14px;
+  height: 14px;
 }
 .icon,
-.language,
 .back {
   border-color: transparent;
   background-color: transparent;
@@ -677,81 +705,232 @@ h2 {
   font-size: 12px;
 }
 
-/* ---------- start screen ---------- */
+/* ---------- start screen (Home) ---------- */
+main.start {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+.homeRail {
+  flex: none;
+  width: 232px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s5) var(--s4) var(--s4);
+  background: var(--bg-bar);
+  border-inline-end: 1px solid #141414;
+}
+.homeRail button {
+  width: 100%;
+  min-height: 32px;
+  border-radius: 16px;
+  font-weight: 600;
+}
+.homeRail button:not(.primary) {
+  background: transparent;
+  border-color: var(--line-strong);
+}
+.homeRail button:not(.primary):hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.railBrand {
+  display: grid;
+  gap: 2px;
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+.railBrand strong {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--text-2);
+}
+.railBrand span {
+  font-size: 11px;
+  color: var(--text-3);
+}
+.homeMain {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: var(--s5) clamp(24px, 4vw, 48px) 40px;
+}
 .hero {
   position: relative;
+  display: flex;
+  align-items: stretch;
   overflow: hidden;
   background: var(--bg-panel);
   border: 1px solid var(--line-soft);
-  border-radius: 8px;
-  min-height: 260px;
+  border-radius: 10px;
+  min-height: 0;
+  height: 190px;
+  max-width: 1160px;
 }
 .copy {
   position: relative;
-  padding: 40px 44px;
-  max-width: 560px;
+  flex: 1;
+  min-width: 0;
+  padding: 30px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.copy small {
+  display: block;
+  color: var(--text-2);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: none;
 }
 .copy h1 {
-  font-size: 34px;
-  margin: var(--s3) 0 var(--s2);
+  font-size: 26px;
+  font-weight: 700;
+  margin: 6px 0 6px;
 }
 .copy p {
-  font-size: 14px;
+  font-size: 13px;
   max-width: 440px;
 }
 .art {
   /* the brand illustration is ink on paper: keep its paper */
+  flex: none;
+  height: 100%;
+  width: auto;
   background: #f2eee6;
   border-inline-start: 1px solid var(--line-soft);
-  position: absolute;
-  height: 100%;
-  inset-inline-end: 0;
-  top: 0;
 }
 .actions {
   margin-top: var(--s5);
   flex-wrap: wrap;
 }
-.recent {
-  background: transparent;
-  width: 100%;
-  border: 0;
-  border-radius: var(--r);
-  border-bottom: 0;
-  text-align: start;
-  padding: 10px var(--s3);
-  gap: var(--s3);
-  justify-content: flex-start;
+main.start .divider {
+  margin: 32px 0 var(--s4);
+  max-width: 1160px;
+}
+main.start .divider h2 {
+  font-size: 15px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
+}
+main.start .divider code {
+  font: 600 11px var(--font-ui);
   color: var(--text-2);
+  background: var(--bg-raised);
+  border-radius: 9px;
+  padding: 1px 7px;
+  margin-inline-end: auto;
+}
+main.start .empty {
+  max-width: 1160px;
+}
+.recentGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--s4);
+  max-width: 1160px;
+}
+.recent {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  text-align: start;
+  color: var(--text-2);
+  overflow: hidden;
 }
 .recent:hover:not(:disabled) {
-  background: var(--bg-panel);
+  background: transparent;
   border-color: transparent;
 }
-.recent div {
-  flex: 1;
+.recent .thumb {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  background: var(--bg-pasteboard);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  transition: border-color 0.12s;
+}
+.recent:hover:not(:disabled) .thumb {
+  border-color: var(--text-2);
+}
+.recent:focus-visible {
+  box-shadow: none;
+}
+.recent:focus-visible .thumb {
+  box-shadow: var(--focus);
+}
+/* a blank manga page stands in until projects carry a cover */
+.recent .sheet {
+  position: relative;
+  height: 76%;
+  aspect-ratio: 182 / 257;
+  background: var(--artboard);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  display: grid;
+  grid-template: 1fr 1.4fr 1fr / 1fr 1fr;
+  gap: 4%;
+  padding: 7%;
+}
+.recent .sheet i {
+  border: 1px solid #1c1b18;
+}
+.recent .sheet i:nth-child(1) {
+  grid-column: 1 / 3;
+}
+.recent .sheet i:nth-child(2) {
+  grid-row: 2 / 4;
+}
+.recent .sheet i:nth-child(3) {
+  grid-row: 2 / 4;
+}
+.recent .sheet em {
+  /* the title's first character as a small seal on the page */
+  position: absolute;
+  inset-inline-end: 4%;
+  bottom: 3%;
+  width: 24%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  border-radius: 2px;
+  font:
+    700 11px/1 "Hiragino Mincho ProN",
+    "Yu Mincho",
+    serif;
+  font-style: normal;
+  color: #fff;
+}
+.recent .meta {
+  display: grid;
+  gap: 1px;
+  padding: var(--s2) 2px 0;
   min-width: 0;
-  overflow-wrap: anywhere;
 }
 .recent strong {
   font-size: 13px;
   color: var(--text);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.recent p {
+.recent small {
   font-weight: 400;
-  font-size: 11px;
-  margin-top: 2px;
   color: var(--text-3);
-}
-main.start > .divider {
-  margin: 32px 0 var(--s2);
-}
-main.start > .divider h2 {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+  unicode-bidi: plaintext;
 }
 
 /* ---------- dialogs ---------- */

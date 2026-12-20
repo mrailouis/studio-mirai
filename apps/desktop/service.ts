@@ -1225,7 +1225,7 @@ export function service(
               ...p.characters.flatMap((c) =>
                 c.sheets.map((sh, i) => ({
                   kind: "sheet" as const,
-                  title: c.name + " · " + (i + 1),
+                  title: c.name + " " + (i + 1),
                   character: c.id,
                   id: sh,
                 })),
@@ -1237,7 +1237,7 @@ export function service(
                     .filter((k) => b[k])
                     .map((k) => ({
                       kind: "storyboard" as const,
-                      title: "Ch. " + c.number + " p." + cp.number + " · " + k,
+                      title: "Ch. " + c.number + " p." + cp.number + ", " + k,
                       id: b[k]!,
                     }));
                 }),

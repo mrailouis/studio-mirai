@@ -207,13 +207,20 @@ export function StagePanel({ api, s, call, busy, page, panel, dirty }: Props) {
                 aria-pressed={v.id === selected?.id}
                 onClick={() => choose(v.id)}
               >
-                v{i + 1}
-                {v.id === track?.approved ? " · " + t("approved") : ""}
-                {v.derived ? " · " + t("derived") : ""}
-                {v.drift !== null && v.drift > DRIFT_LIMIT
-                  ? " · " + t("drifted")
-                  : ""}
-                {v.instruction ? " · " + v.instruction.slice(0, 40) : ""}
+                {"v" + (i + 1)}
+                {(() => {
+                  const flags = [
+                    v.id === track?.approved
+                      ? t("approved").toLocaleLowerCase()
+                      : "",
+                    v.derived ? t("derived") : "",
+                    v.drift !== null && v.drift > DRIFT_LIMIT
+                      ? t("drifted")
+                      : "",
+                  ].filter(Boolean);
+                  return flags.length ? " (" + flags.join(", ") + ")" : "";
+                })()}
+                {v.instruction ? ": " + v.instruction.slice(0, 40) : ""}
               </button>
             </li>
           ))}
@@ -325,9 +332,9 @@ export function StagePanel({ api, s, call, busy, page, panel, dirty }: Props) {
       >
         <Sparkles />
         {running
-          ? t(running.status) + " · " + running.progress + "%"
+          ? t(running.status) + " " + running.progress + "%"
           : t(editMode ? "editStage" : "drawStage", {
-              stage: t("stage_" + stage),
+              stage: t("stage_" + stage).toLocaleLowerCase(),
             })}
       </button>
     </div>

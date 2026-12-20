@@ -80,7 +80,7 @@ describe("project documents", () => {
       "Conversations/concept.md",
     ]);
     const ch = docs.find((d) => d.path.startsWith("06"))!.text;
-    expect(ch).toMatch(/Page 1 · ネームOK/);
+    expect(ch).toMatch(/Page 1 \(ネームOK\)/);
     expect(ch).toMatch(/Aoi: 「遅い」/);
     expect(docs[2].text).toMatch(/bible\/characters\/c1\/s1\.png/);
     expect(docs[2].text).toMatch(/\*\*Want:\*\* the umbrella back/);

@@ -190,7 +190,7 @@ export function DrawingPanel({
             {t("cleanReport", {
               rot: report?.rotation ?? 0,
               scale: report?.scale ? report.scale.toFixed(3) : "1",
-              drift: report?.drift ?? "—",
+              drift: report?.drift ?? 0,
               dpi: report?.output?.dpi ?? 600,
             })}
           </small>
@@ -205,8 +205,11 @@ export function DrawingPanel({
               >
                 {d.versions.map((v, i) => (
                   <option key={v.id} value={v.id}>
-                    v{i + 1} · {v.fileName} ·{" "}
-                    {t("thresholdShort", { n: v.options.threshold })}
+                    {[
+                      "v" + (i + 1),
+                      v.fileName,
+                      t("thresholdShort", { n: v.options.threshold }),
+                    ].join(", ")}
                   </option>
                 ))}
               </select>
@@ -234,7 +237,7 @@ export function DrawingPanel({
             >
               <Sparkles />
               {reviewing
-                ? t(reviewing.status) + " · " + reviewing.progress + "%"
+                ? t(reviewing.status) + " " + reviewing.progress + "%"
                 : t("reviewPage")}
             </button>
             <button

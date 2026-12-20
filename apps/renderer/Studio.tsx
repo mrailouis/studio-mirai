@@ -212,10 +212,9 @@ export function Studio(props: Props) {
                                 })
                               }
                             >
-                              {a.label}
                               {a.status === "failed"
-                                ? " · " + t("studioRetry")
-                                : ""}
+                                ? t("retry") + ": " + a.label
+                                : a.label}
                             </button>
                             {costly(a.kind) && (
                               <small>{t("studioMakesImages")}</small>
@@ -246,9 +245,7 @@ export function Studio(props: Props) {
             )}
             {running && (
               <div className="msg editor pending">
-                <small>
-                  {t("editorName")} · {t("thinking")}
-                </small>
+                <small>{t("thinking")}</small>
                 {running.partial ? (
                   <Markdown text={visiblePartial(running.partial)} />
                 ) : (
@@ -265,7 +262,7 @@ export function Studio(props: Props) {
             )}
             {working.length > 0 && (
               <p className="appNote working">
-                {t("studioWorking", { n: working.length })} ·{" "}
+                {t("studioWorking", { n: working.length })}{" "}
                 {working
                   .map((j) => t("job_" + j.label!.split("|")[0]))
                   .filter((x, i, a) => a.indexOf(x) === i)

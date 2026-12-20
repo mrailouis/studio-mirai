@@ -245,7 +245,7 @@ export function generatedDocs(p: DocInput): Doc[] {
           ch.pages
             .map(
               (pg) =>
-                `### Page ${pg.number}${pg.nameOk ? " · ネームOK" : ""}\n\n${pg.purpose}\n\n` +
+                `### Page ${pg.number}${pg.nameOk ? " (ネームOK)" : ""}\n\n${pg.purpose}\n\n` +
                 pg.panels
                   .map(
                     (x, i) =>
@@ -268,7 +268,7 @@ export function generatedDocs(p: DocInput): Doc[] {
             ch.reviews
               .map(
                 (r) =>
-                  `### ${r.kind}${r.target ? " · " + r.target : ""}: ${r.verdict ?? ""}\n\n${r.summary ?? ""}\n\n${toMarkdown({ issues: r.issues })}`,
+                  `### ${r.kind}${r.target ? ", " + r.target : ""}: ${r.verdict ?? ""}\n\n${r.summary ?? ""}\n\n${toMarkdown({ issues: r.issues })}`,
               )
               .join("\n\n")
           : "",
@@ -295,7 +295,7 @@ export function generatedDocs(p: DocInput): Doc[] {
         t.messages
           .map(
             (m) =>
-              `**${m.role === "user" ? "You" : "Editor"}** · ${m.at}\n\n${m.text}`,
+              `**${m.role === "user" ? "You" : "Editor"}**, ${m.at}\n\n${m.text}`,
           )
           .join("\n\n---\n\n"),
       );

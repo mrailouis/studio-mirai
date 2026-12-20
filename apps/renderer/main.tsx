@@ -4,9 +4,8 @@ import {
   Settings,
   Plus,
   FolderOpen,
-  Folder,
-  ArrowUpRight,
-  ArrowLeft,
+  House,
+  Globe,
   X,
   Play,
   HardDrive,
@@ -24,6 +23,12 @@ import {
 import { name } from "../../packages/core/project";
 import i18n, { locales } from "../../packages/i18n";
 import { Landscape } from "../../packages/brand/Landscape";
+// macOS: the window has no title bar; the app bar hosts the traffic lights
+if (
+  (window as Window & { studio?: unknown }).studio &&
+  /Mac/.test(navigator.userAgent)
+)
+  document.documentElement.classList.add("macFrame");
 import "./style.css";
 import { SceneDesk } from "./SceneDesk";
 import { PageDesk } from "./PageDesk";
@@ -85,6 +90,9 @@ function newer(previous: Job | undefined, incoming: Job) {
   return incoming;
 }
 const workspaces = ["planning", "scenes", "pages", "notes"] as const;
+/** Project folder name without the .mrai suffix. */
+const folderName = (folder: string) =>
+  folder.split(/[\\/]/).pop()?.replace(/\.mrai$/, "") ?? folder;
 type Workspace = (typeof workspaces)[number];
 function App() {
   const [s, set] = useState<State>({
@@ -238,6 +246,38 @@ function App() {
     pickWs(k);
     if (p) sessionStorage.setItem(`mirai:ws:${p.id}`, k);
   };
+  const openSettings = (doc: "" | "terms" | "privacy" = "") => {
+    edit({ codex: s.settings.codex, claude: s.settings.claude });
+    showLegal(doc);
+    show("settings");
+    call({ type: "detect" });
+  };
+  const newProject = () => {
+    type("");
+    warn("");
+    show("new");
+  };
+  const closeProject = () => {
+    if (!dirty || confirm(t("discard"))) call({ type: "close" });
+  };
+  // native application menu (File / View / Help …) commands
+  const onMenu = useRef((_: string) => {});
+  onMenu.current = (action) => {
+    if (action.startsWith("workspace:")) {
+      const k = action.slice(10) as Workspace;
+      if (p && workspaces.includes(k)) setWs(k);
+      return;
+    }
+    if (action === "settings") return openSettings();
+    if (action === "terms" || action === "privacy")
+      return openSettings(action);
+    if (busy) return;
+    if (action === "new") newProject();
+    else if (action === "open" && (!dirty || confirm(t("discard"))))
+      call({ type: "open" });
+    else if (action === "close" && p) closeProject();
+  };
+  useEffect(() => api.onMenu?.((a) => onMenu.current(a)), []);
   if (booted && s.settings.accepted !== TERMS_VERSION)
     return (
       <main className="legalGate">
@@ -255,32 +295,31 @@ function App() {
   return (
     <>
       <header className="appBar">
-        <div className="logo">
+        <div className="logo" title={t("jp")}>
           <b>{t("seal")}</b>
-          <strong>{t("brand")}</strong>
-          <span>{t("jp")}</span>
+          {!p && <strong>{t("brand")}</strong>}
         </div>
         {p && (
           <>
             <button
-              className="back"
+              className="icon home"
+              aria-label={t("desk")}
+              title={t("desk")}
               disabled={busy}
-              onClick={() => {
-                if (!dirty || confirm(t("discard"))) call({ type: "close" });
-              }}
+              onClick={closeProject}
             >
-              <ArrowLeft />
-              {t("desk")}
+              <House />
             </button>
             <h1 className="projectName" title={s.folder}>
               {p.name}
             </h1>
             <nav className="workspaces" role="tablist" aria-label={p.name}>
-              {workspaces.map((k) => (
+              {workspaces.map((k, i) => (
                 <button
                   key={k}
                   role="tab"
                   aria-selected={ws === k}
+                  title={`${t(k === "notes" ? "story" : k)} (${/Mac/.test(navigator.userAgent) ? "⌘" : "Ctrl+"}${i + 1})`}
                   onClick={() => setWs(k)}
                 >
                   {t(k === "notes" ? "story" : k)}
@@ -290,34 +329,12 @@ function App() {
           </>
         )}
         <span className="appBarSpacer" />
-        <select
-          className="language"
-          aria-label={t("language")}
-          value={lang}
-          disabled={busy}
-          onChange={(e) =>
-            call({
-              type: "settings",
-              value: { ...s.settings, locale: e.target.value },
-            })
-          }
-        >
-          {locales.map((l) => (
-            <option key={l} value={l}>
-              {new Intl.DisplayNames([l], { type: "language" }).of(l)}
-            </option>
-          ))}
-        </select>
         <button
           className="icon"
           aria-label={t("settings")}
           title={t("settings")}
           disabled={busy}
-          onClick={() => {
-            edit({ codex: s.settings.codex, claude: s.settings.claude });
-            show("settings");
-            call({ type: "detect" });
-          }}
+          onClick={() => openSettings()}
         >
           <Settings />
         </button>
@@ -326,63 +343,70 @@ function App() {
         {!modal && alert}
         {!p ? (
           <>
-            <section className="hero">
-              <Landscape />
-              <div className="copy">
-                <small>{t("studio")}</small>
-                <h1>{t("home")}</h1>
-                <p>{t("intro")}</p>
-                <div className="actions">
-                  <button
-                    className="primary"
-                    disabled={busy}
-                    onClick={() => {
-                      type("");
-                      warn("");
-                      show("new");
-                    }}
-                  >
-                    <Plus />
-                    {t("new")}
-                  </button>
-                  {desktop && (
-                    <button
-                      disabled={busy}
-                      onClick={() => call({ type: "open" })}
-                    >
-                      <FolderOpen />
-                      {t("open")}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </section>
-            <div className="line divider">
-              <h2>{t("recent")}</h2>
-              <code>{String(s.settings.recent.length).padStart(2, "0")}</code>
-            </div>
-            {s.settings.recent.map((folder, index) => (
-              <button
-                key={folder}
-                className="recent"
-                disabled={busy}
-                onClick={() => call({ type: "recent", index })}
-              >
-                <Folder />
-                <div>
-                  <strong>{folder.split(/[\\/]/).pop()?.slice(0, -5)}</strong>
-                  <p>{folder}</p>
-                </div>
-                <ArrowUpRight />
+            <aside className="homeRail">
+              <button className="primary" disabled={busy} onClick={newProject}>
+                <Plus />
+                {t("new")}
               </button>
-            ))}
-            {!s.settings.recent.length && (
-              <div className="empty">
-                <FolderOpen />
-                <strong>{t("empty")}</strong>
-                <p>{t("emptyHint")}</p>
+              {desktop && (
+                <button disabled={busy} onClick={() => call({ type: "open" })}>
+                  <FolderOpen />
+                  {t("open")}
+                </button>
+              )}
+              <span className="appBarSpacer" />
+              <div className="railBrand">
+                <strong>{t("brand")}</strong>
+                <span>{t("jp")}</span>
               </div>
-            )}
+            </aside>
+            <div className="homeMain">
+              <section className="hero">
+                <div className="copy">
+                  <small>{t("studio")}</small>
+                  <h1>{t("home")}</h1>
+                  <p>{t("intro")}</p>
+                </div>
+                <Landscape />
+              </section>
+              <div className="line divider">
+                <h2>{t("recent")}</h2>
+                <code>{s.settings.recent.length}</code>
+              </div>
+              {s.settings.recent.length > 0 && (
+                <div className="recentGrid">
+                  {s.settings.recent.map((folder, index) => (
+                    <button
+                      key={folder}
+                      className="recent"
+                      disabled={busy}
+                      title={folder}
+                      onClick={() => call({ type: "recent", index })}
+                    >
+                      <span className="thumb" aria-hidden>
+                        <span className="sheet">
+                          <i />
+                          <i />
+                          <i />
+                          <em>{[...folderName(folder)][0]}</em>
+                        </span>
+                      </span>
+                      <span className="meta">
+                        <strong>{folderName(folder)}</strong>
+                        <small>{folder}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!s.settings.recent.length && (
+                <div className="empty">
+                  <FolderOpen />
+                  <strong>{t("empty")}</strong>
+                  <p>{t("emptyHint")}</p>
+                </div>
+              )}
+            </div>
           </>
         ) : (
           <>
@@ -528,10 +552,31 @@ function App() {
           </>
         )}
       </main>
-      <footer className={p ? "statusBar" : undefined}>
+      <footer className="statusBar">
         <HardDrive />
         {t(desktop ? "local" : "dev")}
         {p && <span className="statusPath">{s.folder}</span>}
+        <label className="languagePick">
+          <Globe />
+          <select
+            className="language"
+            aria-label={t("language")}
+            value={lang}
+            disabled={busy}
+            onChange={(e) =>
+              call({
+                type: "settings",
+                value: { ...s.settings, locale: e.target.value },
+              })
+            }
+          >
+            {locales.map((l) => (
+              <option key={l} value={l}>
+                {new Intl.DisplayNames([l], { type: "language" }).of(l)}
+              </option>
+            ))}
+          </select>
+        </label>
       </footer>
       {modal === "new" && (
         <Modal title={t("new")} close={close}>
@@ -580,7 +625,9 @@ function App() {
               {t("privacyPolicy")}
             </button>
           </div>
-          {legal && <Legal mode={legal} close={() => showLegal("")} />}
+          {legal && (
+            <Legal key={legal} mode={legal} close={() => showLegal("")} />
+          )}
           <label>
             {t("plannerProvider")}
             <select

@@ -240,7 +240,7 @@ function Editor({
           {shading.map((k) => (
             <option key={k} value={k}>
               {t("shade_" + k)}
-              {k === suggested ? " · " + t("suggested") : ""}
+              {k === suggested ? " (" + t("suggested") + ")" : ""}
             </option>
           ))}
         </select>
@@ -300,7 +300,7 @@ function Editor({
             <ul>
               {buys.map((b) => (
                 <li key={b.role}>
-                  {t("tool_" + b.tool)} · {t("role_" + b.role)}
+                  {t("tool_" + b.tool)}: {t("role_" + b.role)}
                 </li>
               ))}
             </ul>
@@ -337,7 +337,7 @@ export function Workflows({ s, call, busy, done }: Props) {
         <small>{t("mode_" + p.mode)}</small>
       </div>
       <p>
-        {t("shade_" + p.shading)} · {t("toolsCount", { n: p.tools.length })}
+        {t("shade_" + p.shading)}, {t("toolsCount", { n: p.tools.length })}
       </p>
       <div className="actions">
         <button
@@ -356,7 +356,7 @@ export function Workflows({ s, call, busy, done }: Props) {
                 : {
                     ...structuredClone(p),
                     id: "my-" + Date.now().toString(36),
-                    name: p.name + " · " + t("mine"),
+                    name: p.name + " (" + t("mine") + ")",
                     roles: { ...p.roles },
                   },
             )
@@ -390,7 +390,6 @@ export function Workflows({ s, call, busy, done }: Props) {
   );
   return (
     <div className="workflows">
-      <p>{t("workflowsHint")}</p>
       {current ? (
         <p role="status">{t("activeWorkflow", { name: current.name })}</p>
       ) : (

@@ -181,12 +181,13 @@ function Sheet({
             {!thumb && (
               <text className="num" x={b.x + 3} y={b.y + 8}>
                 {x.order}
-                {a
-                  ? " · " +
-                    (a.kind === "shot"
+                {a ? (
+                  <tspan dx={3}>
+                    {a.kind === "shot"
                       ? t("cam_" + a.camera)
-                      : t("assign_" + a.kind))
-                  : ""}
+                      : t("assign_" + a.kind)}
+                  </tspan>
+                ) : null}
               </text>
             )}
           </g>
@@ -422,7 +423,7 @@ function Assign({
                   <option key={v.id} value={v.id}>
                     v{i + 1}
                     {scenes.find((x) => x.id === value.scene)?.approved === v.id
-                      ? " · " + t("approved")
+                      ? " (" + t("approved") + ")"
                       : ""}
                   </option>
                 ))}
@@ -780,9 +781,11 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
           </RealSize>
         )}
         <p className="pageNote">
-          {t("paper_" + L.paper.id, { defaultValue: L.paper.name })} ·{" "}
-          {t("frameSize", { w: L.paper.frame.w, h: L.paper.frame.h })} ·{" "}
-          {t(direction)}
+          {[
+            t("paper_" + L.paper.id, { defaultValue: L.paper.name }),
+            t("frameSize", { w: L.paper.frame.w, h: L.paper.frame.h }),
+            t(direction),
+          ].join(", ")}
         </p>
       </div>
       <aside>
@@ -1091,7 +1094,9 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
             }}
           >
             <Sparkles />
-            {t("drawAllPanels", { stage: t("stage_" + batch) })}
+            {t("drawAllPanels", {
+              stage: t("stage_" + batch).toLocaleLowerCase(),
+            })}
           </button>
           <small>{t("drawAllHint")}</small>
         </fieldset>
@@ -1120,13 +1125,12 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
                 <option key={n} value={n}>
                   {t("print_" + n)}
                   {n === "transfer" && profile && needsTransfer(profile)
-                    ? " · " + t("suggested")
+                    ? " (" + t("suggested") + ")"
                     : ""}
                 </option>
               ))}
             </select>
           </label>
-          <small>{t("printHint_" + printStage)}</small>
           <div className="actions">
             <button
               className="primary"
@@ -1204,7 +1208,6 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
           >
             {t("exportPsdNow")}
           </button>
-          <small>{t("psdHint")}</small>
           <button
             disabled={dirty || busy}
             onClick={() =>
@@ -1219,9 +1222,6 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
           <button disabled title={t("comingLater")}>
             {t("digitalTone")} <em>{t("later")}</em>
           </button>
-          <small>
-            {t(profile?.mode === "digital" ? "digitalHintOn" : "digitalHint")}
-          </small>
         </fieldset>
       </aside>
     </div>
@@ -1392,7 +1392,6 @@ function Calibration({
       </section>
       <section>
         <h3>{t("customPaper")}</h3>
-        <p>{t("customPaperHint")}</p>
         <label>
           {t("startFrom")}
           <select value={base} onChange={(e) => setBase(e.target.value)}>
@@ -1555,7 +1554,7 @@ export function PageDesk(props: Props) {
                   role="tab"
                   aria-selected={p.id === current.id}
                   aria-label={
-                    t("pageN", { n: i + 1 }) + (p.title ? " · " + p.title : "")
+                    t("pageN", { n: i + 1 }) + (p.title ? ", " + p.title : "")
                   }
                   onClick={() => select(p.id)}
                 >

@@ -19,7 +19,7 @@ import {
 } from "../../packages/core/plan";
 import { newPage, layout, bbox, type Page } from "../../packages/core/layout";
 import i18n from "../../packages/i18n";
-import { EditorDesk, ReviewCard, Markdown } from "./EditorDesk";
+import { EditorDesk, ReviewCard, Markdown, Sev } from "./EditorDesk";
 import { plannedPages, type Target } from "../../packages/core/review";
 import { roles } from "../../packages/core/scaffold";
 import { boards } from "../../packages/core/preproduction";
@@ -103,7 +103,7 @@ export function NameThumb({
             {p && (
               <>
                 <text x={b.x + 8} y={b.y + 6} fontSize={4} fill="#888">
-                  {t("cam_" + p.camera)} · {t("ang_" + p.angle)}
+                  {t("cam_" + p.camera)}, {t("ang_" + p.angle)}
                 </text>
                 {wrap(p.action, cols)
                   .slice(
@@ -280,7 +280,7 @@ function PageCard({
           >
             <PenLine />
             {running
-              ? t(running.status) + " · " + running.progress + "%"
+              ? t(running.status) + " " + running.progress + "%"
               : t(b.blue && b.pencil ? "sb_redo" : "sb_draw")}
           </button>
           <button
@@ -291,7 +291,7 @@ function PageCard({
           >
             <Sparkles />
             {reviewing
-              ? t(reviewing.status) + " · " + reviewing.progress + "%"
+              ? t(reviewing.status) + " " + reviewing.progress + "%"
               : t("reviewName")}
           </button>
           <button
@@ -341,7 +341,7 @@ function PageCard({
           >
             <PenLine />
             {running
-              ? t(running.status) + " · " + running.progress + "%"
+              ? t(running.status) + " " + running.progress + "%"
               : t(cp.names.length ? "redrawName" : "drawName")}
           </button>
           {!cp.layout && (
@@ -366,7 +366,7 @@ function PageCard({
           >
             <Sparkles />
             {reviewing
-              ? t(reviewing.status) + " · " + reviewing.progress + "%"
+              ? t(reviewing.status) + " " + reviewing.progress + "%"
               : t("reviewName")}
           </button>
           <button
@@ -544,7 +544,7 @@ export function Chapters(props: Props & { mode?: ChapterMode }) {
           }}
         >
           <h3>{t("planChapterN", { n: next })}</h3>
-          <p>{t(s.project?.bible.premise ? "planHint" : "planNoPremise")}</p>
+          {!s.project?.bible.premise && <p>{t("planNoPremise")}</p>}
           <div className="grid3">
             <label>
               {t("chapterTitle")}
@@ -604,7 +604,7 @@ export function Chapters(props: Props & { mode?: ChapterMode }) {
           <button className="primary" disabled={busy || !!planning}>
             <Sparkles />
             {planning
-              ? t(planning.status) + " · " + planning.progress + "%"
+              ? t(planning.status) + " " + planning.progress + "%"
               : t("planWithProvider", {
                   provider: s.settings.planner === "codex" ? "Codex" : "Claude",
                 })}
@@ -621,7 +621,9 @@ export function Chapters(props: Props & { mode?: ChapterMode }) {
         <section className="chapterView">
           <div className="line divider">
             <h3>
-              {t("chapterN", { n: c.number })} · {c.title}
+              {c.title
+                ? t("chapterTitled", { n: c.number, title: c.title })
+                : t("chapterN", { n: c.number })}
             </h3>
             <div className="actions">
               {chapters.length > 1 && (
@@ -632,7 +634,9 @@ export function Chapters(props: Props & { mode?: ChapterMode }) {
                 >
                   {chapters.map((x) => (
                     <option key={x.id} value={x.id}>
-                      {t("chapterN", { n: x.number })} · {x.title}
+                      {x.title
+                        ? t("chapterTitled", { n: x.number, title: x.title })
+                        : t("chapterN", { n: x.number })}
                     </option>
                   ))}
                 </select>
@@ -679,9 +683,8 @@ export function Chapters(props: Props & { mode?: ChapterMode }) {
               <progress max={c.pages.length} value={boarded} />
               <span>
                 {t("sb_progress", { n: boarded, total: c.pages.length })}
-                {storyboarding ? " · " + t("running") : ""}
               </span>
-              <small>{t("sb_allHint")}</small>
+              {storyboarding && <small>{t("running")}</small>}
             </div>
           )}
           {mode === "all" && (
@@ -720,7 +723,6 @@ export function Chapters(props: Props & { mode?: ChapterMode }) {
               </button>
             </div>
           )}
-          {mode === "all" && <small>{t("drawMissingNamesHint")}</small>}
           {mode !== "storyboard" && (
             <div className="actions">
               <button
@@ -729,10 +731,7 @@ export function Chapters(props: Props & { mode?: ChapterMode }) {
               >
                 <Sparkles />
                 {plotReviewing
-                  ? t(plotReviewing.status) +
-                    " · " +
-                    plotReviewing.progress +
-                    "%"
+                  ? t(plotReviewing.status) + " " + plotReviewing.progress + "%"
                   : t("reviewPlot")}
               </button>
               {route?.name && (
@@ -762,19 +761,18 @@ export function Chapters(props: Props & { mode?: ChapterMode }) {
                 >
                   <Sparkles />
                   {packaging
-                    ? t(packaging.status) + " · " + packaging.progress + "%"
+                    ? t(packaging.status) + " " + packaging.progress + "%"
                     : t("buildPackage")}
                 </button>
               </div>
-              <small>{t("packageHint")}</small>
               {s.preflight?.chapter === c.id &&
                 (s.preflight.findings.length ? (
                   <ul className="risks">
                     {s.preflight.findings.map((f, i) => (
                       <li key={i} className={f.severity}>
                         <strong>
-                          {t("sev_" + f.severity)}
-                          {f.page ? " · p." + f.page : ""} · {t("pf_" + f.code)}
+                          <Sev s={f.severity} /> {f.page ? "p." + f.page + ": " : ""}
+                          {t("pf_" + f.code)}
                         </strong>
                         {f.detail && <span>{f.detail}</span>}
                       </li>
@@ -793,10 +791,10 @@ export function Chapters(props: Props & { mode?: ChapterMode }) {
           <ol className="beats">
             {c.beats.map((b, i) => (
               <li key={i} className={"beat " + b.part}>
-                <strong>
-                  {t("beat_" + b.part)} ·{" "}
+                <strong>{t("beat_" + b.part)}</strong>
+                <small>
                   {t("pagesRange", { a: b.firstPage, b: b.lastPage })}
-                </strong>
+                </small>
                 <span>{b.summary}</span>
               </li>
             ))}
@@ -926,7 +924,6 @@ export function Bible(props: Props & { hideSwitch?: boolean }) {
     <div className="bible">
       <EditorDesk {...props} thread="settings" hideSwitch={props.hideSwitch} />
       <h3>{t("bibleTitle")}</h3>
-      <p>{t("bibleHandoffHint")}</p>
       <label>
         {t("premise")}
         <textarea
@@ -964,7 +961,6 @@ export function Bible(props: Props & { hideSwitch?: boolean }) {
       </div>
       <fieldset className="artStyle">
         <legend>{t("artStyle")}</legend>
-        <small>{t("artStyleHint")}</small>
         <div className="grid3">
           {(
             [
@@ -1055,7 +1051,7 @@ export function Bible(props: Props & { hideSwitch?: boolean }) {
                   value={x.role ?? ""}
                   onChange={(e) => det(i, "role", e.target.value)}
                 >
-                  <option value="">—</option>
+                  <option value="">{t("assign_none")}</option>
                   {roles.map((r) => (
                     <option key={r} value={r}>
                       {t("role_c_" + r)}
@@ -1138,7 +1134,7 @@ export function Bible(props: Props & { hideSwitch?: boolean }) {
               >
                 <Sparkles />
                 {drawing
-                  ? t(drawing.status) + " · " + drawing.progress + "%"
+                  ? t(drawing.status) + " " + drawing.progress + "%"
                   : t("drawSheet")}
               </button>
               <small>{t("sheetReferenceNote")}</small>
@@ -1205,7 +1201,6 @@ function Poses({ s, call, busy }: Props) {
     });
   return (
     <div className="poses">
-      <p>{t("posesHint")}</p>
       <div className="actions">
         <button
           disabled={busy}
@@ -1325,7 +1320,9 @@ export function Board({ s, call, busy }: Props) {
           >
             {chapters.map((x) => (
               <option key={x.id} value={x.id}>
-                {t("chapterN", { n: x.number })} · {x.title}
+                {x.title
+                  ? t("chapterTitled", { n: x.number, title: x.title })
+                  : t("chapterN", { n: x.number })}
               </option>
             ))}
           </select>
@@ -1415,18 +1412,20 @@ function Conversations({ api, s }: Props) {
   ]);
   return (
     <div>
-      <p>{t("historyHint")}</p>
       {threads.length === 0 && <p>{t("historyEmpty")}</p>}
       {threads.map((thread) => (
         <details key={thread.id}>
           <summary>
-            {thread.id} · {thread.messages.length}
+            {thread.id}{" "}
+            <small>{t("messagesCount", { n: thread.messages.length })}</small>
           </summary>
           {thread.messages.map((message, i) => (
             <div className={"msg " + message.role} key={i}>
               <small>
-                {t(message.role === "user" ? "you" : "editorName")} ·{" "}
-                {new Date(message.at).toLocaleString()}
+                {t(message.role === "user" ? "you" : "editorName")}{" "}
+                <time className="muted">
+                  {new Date(message.at).toLocaleString()}
+                </time>
               </small>
               <Markdown text={message.text} />
             </div>
@@ -1476,12 +1475,6 @@ export function StoryDesk(props: Props) {
           ))}
         </div>
       </div>
-      {tab !== "studio" && tab !== "guide" && tab !== "docs" && (
-        <p className="toolsNote">
-          {t("toolsNote")}{" "}
-          <button onClick={() => setTab("studio")}>{t("tab_studio")}</button>
-        </p>
-      )}
       {tab === "studio" ? (
         <Studio {...props} />
       ) : tab === "guide" ? (

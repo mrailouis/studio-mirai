@@ -89,7 +89,6 @@ export function TonePanel({
   return (
     <fieldset className="toolGroup tonePanel">
       <legend>{t("screentone")}</legend>
-      <small>{t("screentoneHint")}</small>
       <div className="grid3">
         <label>
           {t("gapClose", { n: gap })}
@@ -212,8 +211,14 @@ export function TonePanel({
                     aria-pressed={sel === r.id}
                     onClick={() => select(r.id)}
                   >
-                    #{r.id} · {t("rl_" + (assign[r.id]?.label ?? "none"))} ·{" "}
-                    {assign[r.id]?.percent ? assign[r.id].percent + "%" : "—"}
+                    {"#" +
+                      r.id +
+                      " " +
+                      t("rl_" + (assign[r.id]?.label ?? "none")) +
+                      ", " +
+                      (assign[r.id]?.percent
+                        ? assign[r.id].percent + "%"
+                        : t("noTone"))}
                   </button>
                 </li>
               ))}

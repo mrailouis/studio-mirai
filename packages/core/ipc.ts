@@ -452,4 +452,6 @@ export type State = z.infer<typeof state>;
 export interface Bridge {
   call: (value: Request) => Promise<State>;
   listen: (fn: (value: Job) => void) => () => void;
+  /** Native application menu commands (desktop only). */
+  onMenu?: (fn: (action: string) => void) => () => void;
 }

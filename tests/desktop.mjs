@@ -39,15 +39,15 @@ try {
   await click("Save changes");
   await page.getByText("Saved", { exact: true }).waitFor();
   await click("Run test job");
-  await page.getByText(/Running · [1-9]/).waitFor();
+  await page.getByText(/Running( ·)? [1-9]/).waitFor();
   await page.locator(".language").selectOption("ja");
-  await page.getByText("完了 · 100%").waitFor();
+  await page.getByText(/完了( ·)? 100%/).waitFor();
   assert.equal((await readdir(join(home, "未来 Test.mrai/jobs"))).length, 1);
   await app.close();
   page = await launch();
   await click("フォルダーを開く");
   await page.getByRole("tab", { name: "物語のメモ", exact: true }).click();
-  await page.getByText("完了 · 100%").waitFor();
+  await page.getByText(/完了( ·)? 100%/).waitFor();
   assert.equal(await page.getByLabel("あらすじ").inputValue(), "Opening scene");
   await click("設定");
   await page.getByText("変更を保存", { exact: true }).last().waitFor();

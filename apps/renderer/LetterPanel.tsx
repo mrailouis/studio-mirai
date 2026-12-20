@@ -76,7 +76,6 @@ export function LetterPanel({
   return (
     <fieldset className="toolGroup letterPanel">
       <legend>{t("lettering")}</legend>
-      <small>{t("letteringHint")}</small>
       <div className="actions">
         <button
           disabled={
@@ -250,7 +249,6 @@ export function LetterPanel({
           );
         })}
       </ol>
-      {letters.length > 0 && <small>{t("dragLetters")}</small>}
     </fieldset>
   );
 }

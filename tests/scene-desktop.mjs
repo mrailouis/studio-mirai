@@ -86,7 +86,7 @@ try {
   await page.locator('.imageWrap img[src^="data:image/png"]').waitFor();
   await page.getByLabel("Subject cutout").uncheck();
   await page.getByLabel("Composition instruction").fill("Compose portrait");
-  await click("Generate composite · Codex");
+  await click("Generate composite");
   await page.getByLabel("Edit this version").waitFor();
   const first = await page.getByLabel("Image", { exact: true }).inputValue();
   for (const [i, instruction] of [
@@ -104,7 +104,7 @@ try {
       await page.locator(".drawSurface").click({ position: { x: 35, y: 30 } });
     }
     await page.getByLabel("Edit this version").fill(instruction);
-    await click("Generate edit · Codex");
+    await click("Generate edit");
     await page
       .locator(".versionList li")
       .nth(i + 1)
