@@ -7,6 +7,8 @@ import { createInterface } from "node:readline";
 import sharp from "sharp";
 import { detect } from "./detect.ts";
 import type { Task } from "./runner";
+/** Model for Codex image jobs; empty strings fall back to the user's Codex defaults. */
+export const imageModel = { model: "gpt-6.2-sol", effort: "low" };
 export async function render(
   task: Task,
   override: string,
@@ -19,6 +21,11 @@ export async function render(
   if (!bin) throw Error("Codex executable unavailable");
   const args = [
     "exec",
+    // image jobs only need the model to call the image tool: a fast model at low effort
+    ...(imageModel.model ? ["-m", imageModel.model] : []),
+    ...(imageModel.effort
+      ? ["-c", `model_reasoning_effort="${imageModel.effort}"`]
+      : []),
     "--json",
     "--skip-git-repo-check",
     "--sandbox",
