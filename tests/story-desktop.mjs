@@ -1,0 +1,210 @@
+// M6: premise → Claude chapter plan → name sketches → layouts → board, with stand-in CLIs.
+import { _electron } from "playwright";
+import {
+  mkdtemp,
+  rm,
+  readFile,
+  writeFile,
+  readdir,
+  chmod,
+} from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+const home = await mkdtemp(join(tmpdir(), "mrai story "));
+const plan = {
+  title: "Rain on the Roof",
+  synopsis: "Aoi waits on the school roof for someone who never comes.",
+  beats: [
+    {
+      part: "ki",
+      summary: "Aoi climbs to the roof.",
+      firstPage: 1,
+      lastPage: 1,
+    },
+    { part: "ten", summary: "The door opens.", firstPage: 2, lastPage: 2 },
+  ],
+  pages: [
+    {
+      number: 1,
+      purpose: "Set the mood",
+      panels: [
+        {
+          size: "large",
+          camera: "establishing",
+          angle: "high",
+          characters: [],
+          action: "A school roof in heavy rain.",
+          dialogue: [],
+          sfx: ["ザーッ"],
+        },
+        {
+          size: "medium",
+          camera: "mid",
+          angle: "eye",
+          characters: ["Aoi"],
+          action: "Aoi at the railing.",
+          dialogue: [{ speaker: "Aoi", text: "Late again." }],
+          sfx: [],
+        },
+        {
+          size: "small",
+          camera: "close",
+          angle: "eye",
+          characters: ["Aoi"],
+          action: "Her hand tightens on the umbrella.",
+          dialogue: [],
+          sfx: [],
+        },
+      ],
+    },
+    {
+      number: 2,
+      purpose: "The reveal",
+      panels: [
+        {
+          size: "splash",
+          camera: "close",
+          angle: "low",
+          characters: ["Aoi"],
+          action: "Aoi turns as the door bangs open.",
+          dialogue: [],
+          sfx: ["バン"],
+        },
+      ],
+    },
+  ],
+};
+await writeFile(join(home, "plan.json"), JSON.stringify(plan));
+const claude = join(home, "claude-fixture.cjs");
+await writeFile(
+  claude,
+  `#!/usr/bin/env node
+const fs=require('node:fs')
+const a=process.argv.slice(2)
+if(a.includes('--version'))console.log('2.0.0 (Claude Code)')
+else if(a[0]==='auth')console.log(JSON.stringify({loggedIn:true}))
+else{let i='';process.stdin.on('data',d=>i+=d).on('end',()=>{fs.writeFileSync('stdin-seen.md',i)
+console.log(JSON.stringify({type:'result',is_error:false,result:'ok',structured_output:JSON.parse(fs.readFileSync(process.env.FIXTURE_PLAN,'utf8')),total_cost_usd:0}))})}
+`,
+);
+const codex = join(home, "codex-fixture.cjs");
+await writeFile(
+  codex,
+  `#!/usr/bin/env node
+const fs=require('node:fs')
+if(process.argv.includes('--version'))console.log('codex fixture')
+else if(process.argv.includes('status'))console.log('Logged in')
+else{fs.copyFileSync('inputs/frames.png','out/generated.png');fs.writeFileSync('result.md','ok')}
+`,
+);
+await chmod(claude, 0o755);
+await chmod(codex, 0o755);
+const app = await _electron.launch({
+  args: ["."],
+  env: {
+    ...process.env,
+    MRAI_TEST_HOME: home,
+    CLAUDE_BIN: claude,
+    CODEX_BIN: codex,
+    FIXTURE_PLAN: join(home, "plan.json"),
+  },
+});
+const shots = process.env.MRAI_SHOTS;
+try {
+  const page = await app.firstWindow();
+  page.setDefaultTimeout(30000);
+  page.on("pageerror", (e) => {
+    console.error(e);
+    process.exitCode = 1;
+  });
+  const click = (n) =>
+    page.getByRole("button", { name: n, exact: true }).click();
+  await click("New project");
+  await page.locator("dialog input").fill("未来 Test");
+  await click("Create project");
+  await page
+    .getByLabel("Premise")
+    .fill("A girl waits on a school roof in the rain.");
+  await click("Save changes");
+  const story = page.locator(".storyDesk");
+  // bible and cast
+  await story.getByRole("tab", { name: "Bible and cast" }).click();
+  await story.getByLabel("Tone").fill("quiet, melancholy");
+  await click("Add character");
+  await story.getByLabel("Name", { exact: true }).fill("Aoi");
+  await story.getByLabel("Look").fill("short black bob, navy sailor uniform");
+  await click("Save bible and cast");
+  // poses
+  await story.getByRole("tab", { name: "Poses" }).click();
+  await click("Add 18 preset poses");
+  await story.locator(".poseList li").nth(17).waitFor();
+  // plan
+  await story.getByRole("tab", { name: "Chapters" }).click();
+  await story.getByLabel("Pages", { exact: true }).fill("2");
+  await click("Plan with Claude");
+  await story
+    .getByRole("heading", { name: /Chapter 1 · Rain on the Roof/ })
+    .waitFor();
+  await story.locator(".chapterPage").nth(1).waitFor();
+  await story.locator(".beat.ten").waitFor();
+  // name sketch for page 1 (Codex), local thumb for page 2
+  await story
+    .locator(".chapterPage")
+    .first()
+    .getByRole("button", { name: "Name sketch · Codex" })
+    .click();
+  await story
+    .locator(".chapterPage")
+    .first()
+    .locator("img.nameThumb")
+    .waitFor();
+  await story.locator(".chapterPage").nth(1).locator("svg.nameThumb").waitFor();
+  await click("Lay out every page");
+  await page.locator(".pageStrip button").nth(1).waitFor();
+  if (shots)
+    await page.screenshot({ path: join(shots, "story.png"), fullPage: true });
+  // board
+  await story.getByRole("tab", { name: "Board" }).click();
+  await story
+    .getByRole("region", { name: "Layout" })
+    .locator("article")
+    .nth(1)
+    .waitFor();
+  await story.getByLabel("Due").first().fill("2027-01-10");
+  // files
+  const folder = join(home, "未来 Test.mrai");
+  const project = JSON.parse(
+    await readFile(join(folder, "project.json"), "utf8"),
+  );
+  const ch = project.series.chapters[0];
+  assert.equal(ch.title, "Rain on the Roof");
+  assert.equal(ch.pages[0].names.length, 1);
+  assert.ok(ch.pages.every((p) => p.layout));
+  assert.equal(
+    project.characters[0].look,
+    "short black bob, navy sailor uniform",
+  );
+  assert.equal(project.poses.length, 18);
+  const jobs = join(folder, "jobs");
+  const planDir = (await readdir(jobs)).find((d) => d.includes("-plan-"));
+  const asked = await readFile(join(jobs, planDir, "stdin-seen.md"), "utf8");
+  assert.match(asked, /Aoi: .*Look: short black bob/);
+  assert.match(asked, /quiet, melancholy/);
+  assert.match(asked, /A girl waits on a school roof/);
+  const layoutFile = (await readdir(join(folder, "pages"))).find((f) =>
+    f.endsWith(".json"),
+  );
+  const laid = JSON.parse(
+    await readFile(join(folder, "pages", layoutFile), "utf8"),
+  );
+  assert.ok(
+    Object.values(laid.assign).some((a) => /short black bob/.test(a.text)),
+  );
+  await page.getByLabel("Language").selectOption("ja");
+  await story.getByRole("tab", { name: "進行表" }).waitFor();
+  console.log("Story desktop workflow passed");
+} finally {
+  await app.close();
+  await rm(home, { recursive: true, force: true });
+}

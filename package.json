@@ -14,7 +14,7 @@
     "start": "npm run build && electron .",
     "dev": "vite",
     "test": "vitest run --root . tests/",
-    "e2e": "npm run build && node tests/desktop.mjs && node tests/scene-desktop.mjs && node tests/page-desktop.mjs && node tests/stage-desktop.mjs",
+    "e2e": "npm run build && node tests/desktop.mjs && node tests/scene-desktop.mjs && node tests/page-desktop.mjs && node tests/stage-desktop.mjs && node tests/story-desktop.mjs",
     "test:browser": "node tests/browser.mjs"
   },
   "dependencies": {

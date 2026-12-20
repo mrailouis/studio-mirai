@@ -1,0 +1,868 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  Sparkles,
+  Trash2,
+  Plus,
+  LayoutGrid,
+  Check,
+  PenLine,
+} from "lucide-react";
+import type { Bridge, Request, State } from "../../packages/core/ipc";
+import {
+  posePresets,
+  templateForCount,
+  boardColumns,
+  boardColumn,
+  type Chapter,
+  type ChapterPage,
+} from "../../packages/core/plan";
+import { newPage, layout, bbox, type Page } from "../../packages/core/layout";
+import i18n from "../../packages/i18n";
+const t = (k: string, v: Record<string, unknown> = {}) =>
+  String(i18n.t(k, v as never));
+type Props = {
+  api: Bridge;
+  s: State;
+  call: (r: Request) => Promise<boolean>;
+  busy: boolean;
+};
+type Project = NonNullable<State["project"]>;
+const wrap = (text: string, n: number) => {
+  const out: string[] = [];
+  let line = "";
+  for (const w of text.split(/(\s+)/)) {
+    if ((line + w).length > n && line) {
+      out.push(line.trim());
+      line = "";
+    }
+    line += w;
+    while (line.length > n) {
+      out.push(line.slice(0, n));
+      line = line.slice(n);
+    }
+  }
+  if (line.trim()) out.push(line.trim());
+  return out;
+};
+/** Free name thumbnail: the panel layout with shot notes and dialogue balloons. */
+export function NameThumb({
+  cp,
+  page,
+  direction,
+  papers,
+}: {
+  cp: ChapterPage;
+  page?: Page;
+  direction: "rtl" | "ltr";
+  papers: Project["papers"];
+}) {
+  const pg = useMemo(
+    () =>
+      page ??
+      newPage(
+        templateForCount[cp.panels.length] ?? "classic-5",
+        "jp-b4-commercial",
+        "",
+        "00000000-0000-4000-8000-000000000000",
+        "",
+      ),
+    [page, cp.panels.length],
+  );
+  const L = layout(pg, direction, papers);
+  return (
+    <svg
+      className="nameThumb"
+      viewBox={`0 0 ${L.geometry.sheet.w} ${L.geometry.sheet.h}`}
+      role="img"
+      aria-label={t("pageN", { n: cp.number })}
+    >
+      <rect width="100%" height="100%" fill="#fff" />
+      {L.panels.map((x, i) => {
+        const b = bbox(x.poly);
+        const p = cp.panels[i];
+        const cols = Math.max(8, Math.floor(b.w / 3.2));
+        return (
+          <g key={x.id}>
+            <polygon
+              points={x.poly.map((q) => q.join(",")).join(" ")}
+              fill="none"
+              stroke="#111"
+              strokeWidth={0.9}
+            />
+            <text x={b.x + 2} y={b.y + 6} fontSize={5} fill="#3a9ccc">
+              {i + 1}
+            </text>
+            {p && (
+              <>
+                <text x={b.x + 8} y={b.y + 6} fontSize={4} fill="#888">
+                  {t("cam_" + p.camera)} · {t("ang_" + p.angle)}
+                </text>
+                {wrap(p.action, cols)
+                  .slice(
+                    0,
+                    Math.max(
+                      1,
+                      Math.floor((b.h - 20) / 5) - p.dialogue.length * 2,
+                    ),
+                  )
+                  .map((l, k) => (
+                    <text
+                      key={k}
+                      x={b.x + 3}
+                      y={b.y + 12 + k * 4.6}
+                      fontSize={3.8}
+                      fill="#444"
+                    >
+                      {l}
+                    </text>
+                  ))}
+                {p.dialogue.slice(0, 3).map((d, k) => {
+                  const w = Math.min(b.w * 0.44, 46),
+                    cx =
+                      direction === "rtl"
+                        ? b.x + b.w - w / 2 - 3 - k * (w * 0.35)
+                        : b.x + w / 2 + 3 + k * (w * 0.35),
+                    cy = b.y + b.h - 12 - k * 11;
+                  const lines = wrap(d.text, Math.floor(w / 3)).slice(0, 2);
+                  return (
+                    <g key={"d" + k}>
+                      <ellipse
+                        cx={cx}
+                        cy={cy}
+                        rx={w / 2}
+                        ry={7}
+                        fill="#fff"
+                        stroke="#111"
+                        strokeWidth={0.5}
+                      />
+                      {lines.map((l, j) => (
+                        <text
+                          key={j}
+                          x={cx}
+                          y={cy - (lines.length - 1) * 2 + j * 4.2 + 1.2}
+                          fontSize={3.4}
+                          textAnchor="middle"
+                        >
+                          {l}
+                        </text>
+                      ))}
+                    </g>
+                  );
+                })}
+              </>
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+function useName(api: Bridge, version: string | undefined) {
+  const [url, set] = useState("");
+  useEffect(() => {
+    set("");
+    if (version)
+      void api
+        .call({ type: "namePreview", version })
+        .then((r) => set(r.preview ?? ""))
+        .catch(() => {});
+  }, [version]);
+  return url;
+}
+function PageCard({
+  api,
+  s,
+  call,
+  busy,
+  c,
+  cp,
+}: Props & { c: Chapter; cp: ChapterPage }) {
+  const [open, setOpen] = useState(false);
+  const [sketch, setSketch] = useState(true);
+  const page = s.pages?.find((p) => p.id === cp.layout);
+  const name = useName(api, sketch ? cp.names.at(-1) : undefined);
+  const running = s.jobs.find(
+    (j) =>
+      j.chapter === c.id &&
+      j.label === "name|" + cp.id &&
+      ["queued", "running"].includes(j.status),
+  );
+  const [draft, setDraft] = useState(cp);
+  useEffect(() => setDraft(cp), [JSON.stringify(cp)]);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(cp);
+  const direction = s.project?.direction ?? "rtl";
+  return (
+    <article className="chapterPage">
+      <div className="line">
+        <strong>{t("pageN", { n: cp.number })}</strong>
+        <small>{t("panels", { n: cp.panels.length })}</small>
+      </div>
+      {name ? (
+        <img className="nameThumb" src={name} alt={t("nameSketch")} />
+      ) : (
+        <NameThumb
+          cp={cp}
+          page={page}
+          direction={direction}
+          papers={s.project?.papers ?? []}
+        />
+      )}
+      {cp.names.length > 0 && (
+        <label className="tick">
+          <input
+            type="checkbox"
+            checked={sketch}
+            onChange={(e) => setSketch(e.target.checked)}
+          />
+          {t("showSketch")}
+        </label>
+      )}
+      <p>{cp.purpose}</p>
+      <div className="actions">
+        <button
+          disabled={busy || !!running}
+          onClick={() =>
+            call({ type: "chapterName", chapter: c.id, page: cp.id })
+          }
+        >
+          <PenLine />
+          {running
+            ? t(running.status) + " · " + running.progress + "%"
+            : t(cp.names.length ? "redrawName" : "drawName")}
+        </button>
+        {!cp.layout && (
+          <button
+            disabled={busy}
+            onClick={() =>
+              call({ type: "chapterLayout", chapter: c.id, page: cp.id })
+            }
+          >
+            <LayoutGrid />
+            {t("layOut")}
+          </button>
+        )}
+        <button onClick={() => setOpen(!open)}>
+          {t(open ? "closePanels" : "editPanels")}
+        </button>
+      </div>
+      {cp.layout && (
+        <small>{t("layoutReady", { name: page?.title ?? "" })}</small>
+      )}
+      {open && (
+        <div className="panelScript">
+          <label>
+            {t("pagePurpose")}
+            <input
+              value={draft.purpose}
+              maxLength={400}
+              onChange={(e) => setDraft({ ...draft, purpose: e.target.value })}
+            />
+          </label>
+          {draft.panels.map((p, i) => (
+            <fieldset key={i} className="toolGroup">
+              <legend>{t("panelN", { n: i + 1 })}</legend>
+              <label>
+                {t("panelAction")}
+                <textarea
+                  rows={2}
+                  maxLength={600}
+                  value={p.action}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      panels: draft.panels.map((x, j) =>
+                        j === i ? { ...x, action: e.target.value } : x,
+                      ),
+                    })
+                  }
+                />
+              </label>
+              <label>
+                {t("panelDialogue")}
+                <textarea
+                  rows={2}
+                  value={p.dialogue
+                    .map((d) => d.speaker + ": " + d.text)
+                    .join("\n")}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      panels: draft.panels.map((x, j) =>
+                        j === i
+                          ? {
+                              ...x,
+                              dialogue: e.target.value
+                                .split("\n")
+                                .filter((l) => l.trim())
+                                .slice(0, 6)
+                                .map((l) => {
+                                  const k = l.indexOf(":");
+                                  return k > 0
+                                    ? {
+                                        speaker: l
+                                          .slice(0, k)
+                                          .trim()
+                                          .slice(0, 60),
+                                        text: l
+                                          .slice(k + 1)
+                                          .trim()
+                                          .slice(0, 400),
+                                      }
+                                    : {
+                                        speaker: "",
+                                        text: l.trim().slice(0, 400),
+                                      };
+                                }),
+                            }
+                          : x,
+                      ),
+                    })
+                  }
+                />
+              </label>
+            </fieldset>
+          ))}
+          <button
+            className="primary"
+            disabled={!dirty || busy}
+            onClick={() =>
+              call({
+                type: "chapterSave",
+                chapter: {
+                  ...c,
+                  pages: c.pages.map((x) => (x.id === cp.id ? draft : x)),
+                },
+              })
+            }
+          >
+            <Check />
+            {t("savePage")}
+          </button>
+          {cp.layout && <small>{t("scriptVsLayout")}</small>}
+        </div>
+      )}
+    </article>
+  );
+}
+function Chapters(props: Props) {
+  const { s, call, busy } = props;
+  const chapters = s.project?.series.chapters ?? [];
+  const [sel, select] = useState("");
+  const c = chapters.find((x) => x.id === sel) ?? chapters.at(-1);
+  const next = (chapters.at(-1)?.number ?? 0) + 1;
+  const [form, setForm] = useState({
+    title: "",
+    pages: 16,
+    structure: "kishotenketsu" as Chapter["structure"],
+    notes: "",
+  });
+  const planning = s.jobs.find(
+    (j) => j.label === "plan" && ["queued", "running"].includes(j.status),
+  );
+  const failed = s.jobs.find(
+    (j) => j.label === "plan" && j.status === "failed",
+  );
+  return (
+    <div className="chapters">
+      <form
+        className="planForm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void call({ type: "chapterPlan", number: next, ...form });
+        }}
+      >
+        <h3>{t("planChapterN", { n: next })}</h3>
+        <p>{t(s.project?.bible.premise ? "planHint" : "planNoPremise")}</p>
+        <div className="grid3">
+          <label>
+            {t("chapterTitle")}
+            <input
+              value={form.title}
+              maxLength={120}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+            />
+          </label>
+          <label>
+            {t("pageCount")}
+            <input
+              type="number"
+              min={1}
+              max={60}
+              value={form.pages}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  pages: Math.min(60, Math.max(1, Number(e.target.value) || 1)),
+                })
+              }
+            />
+          </label>
+          <label>
+            {t("structure")}
+            <select
+              value={form.structure}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  structure: e.target.value as Chapter["structure"],
+                })
+              }
+            >
+              {(["kishotenketsu", "three-act", "free"] as const).map((k) => (
+                <option key={k} value={k}>
+                  {t("struct_" + k)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <label>
+          {t("editorNotes")}
+          <textarea
+            rows={2}
+            maxLength={4000}
+            value={form.notes}
+            onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            placeholder={t("editorNotesHint")}
+          />
+        </label>
+        <button className="primary" disabled={busy || !!planning}>
+          <Sparkles />
+          {planning
+            ? t(planning.status) + " · " + planning.progress + "%"
+            : t("planWithClaude")}
+        </button>
+        {failed && !planning && (
+          <small role="alert">
+            {t("planFailed", { detail: failed.detail ?? "" })}
+          </small>
+        )}
+      </form>
+      {c && (
+        <section className="chapterView">
+          <div className="line divider">
+            <h3>
+              {t("chapterN", { n: c.number })} · {c.title}
+            </h3>
+            <div className="actions">
+              {chapters.length > 1 && (
+                <select
+                  aria-label={t("chapters")}
+                  value={c.id}
+                  onChange={(e) => select(e.target.value)}
+                >
+                  {chapters.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {t("chapterN", { n: x.number })} · {x.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button
+                disabled={busy}
+                onClick={() =>
+                  call({ type: "chapterLayout", chapter: c.id, page: null })
+                }
+              >
+                <LayoutGrid />
+                {t("layOutAll")}
+              </button>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  confirm(t("deleteChapterConfirm")) &&
+                  call({ type: "chapterDelete", id: c.id })
+                }
+              >
+                <Trash2 />
+                {t("delete")}
+              </button>
+            </div>
+          </div>
+          <p>{c.synopsis}</p>
+          <ol className="beats">
+            {c.beats.map((b, i) => (
+              <li key={i} className={"beat " + b.part}>
+                <strong>
+                  {t("beat_" + b.part)} ·{" "}
+                  {t("pagesRange", { a: b.firstPage, b: b.lastPage })}
+                </strong>
+                <span>{b.summary}</span>
+              </li>
+            ))}
+          </ol>
+          <div className="chapterGrid">
+            {c.pages.map((cp) => (
+              <PageCard key={cp.id} {...props} c={c} cp={cp} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+function Bible({ s, call, busy }: Props) {
+  const p = s.project!;
+  const [d, set] = useState({
+    themes: p.bible.themes.join(", "),
+    tone: p.bible.tone,
+    style: p.bible.style,
+    characters: p.characters,
+  });
+  const save = () =>
+    call({
+      type: "bibleSave",
+      themes: d.themes
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .slice(0, 30),
+      tone: d.tone,
+      style: d.style,
+      characters: d.characters,
+      poses: p.poses,
+    });
+  const ch = (i: number, k: "name" | "profile" | "look", v: string) =>
+    set({
+      ...d,
+      characters: d.characters.map((c, j) => (j === i ? { ...c, [k]: v } : c)),
+    });
+  return (
+    <div className="bible">
+      <div className="grid3">
+        <label>
+          {t("themes")}
+          <input
+            value={d.themes}
+            onChange={(e) => set({ ...d, themes: e.target.value })}
+            placeholder={t("themesHint")}
+          />
+        </label>
+        <label>
+          {t("tone")}
+          <input
+            value={d.tone}
+            maxLength={400}
+            onChange={(e) => set({ ...d, tone: e.target.value })}
+          />
+        </label>
+        <label>
+          {t("styleGuide")}
+          <input
+            value={d.style}
+            maxLength={1000}
+            onChange={(e) => set({ ...d, style: e.target.value })}
+          />
+        </label>
+      </div>
+      <h3>{t("cast")}</h3>
+      {d.characters.map((c, i) => (
+        <fieldset key={c.id} className="toolGroup castRow">
+          <legend>{c.name || t("newCharacter")}</legend>
+          <label>
+            {t("charName")}
+            <input
+              value={c.name}
+              maxLength={60}
+              onChange={(e) => ch(i, "name", e.target.value)}
+            />
+          </label>
+          <label>
+            {t("profile")}
+            <textarea
+              rows={2}
+              maxLength={2000}
+              value={c.profile}
+              onChange={(e) => ch(i, "profile", e.target.value)}
+              placeholder={t("profileHint")}
+            />
+          </label>
+          <label>
+            {t("look")}
+            <textarea
+              rows={2}
+              maxLength={1000}
+              value={c.look}
+              onChange={(e) => ch(i, "look", e.target.value)}
+              placeholder={t("lookHint")}
+            />
+          </label>
+          <button
+            className="icon"
+            aria-label={t("remove")}
+            onClick={() =>
+              set({ ...d, characters: d.characters.filter((_, j) => j !== i) })
+            }
+          >
+            <Trash2 />
+          </button>
+        </fieldset>
+      ))}
+      <div className="actions">
+        <button
+          onClick={() =>
+            set({
+              ...d,
+              characters: [
+                ...d.characters,
+                {
+                  id: crypto.randomUUID(),
+                  name: "",
+                  images: [],
+                  profile: "",
+                  look: "",
+                  expressions: [],
+                  outfits: [],
+                },
+              ],
+            })
+          }
+        >
+          <Plus />
+          {t("addCharacter")}
+        </button>
+        <button className="primary" disabled={busy} onClick={save}>
+          <Check />
+          {t("saveBible")}
+        </button>
+      </div>
+    </div>
+  );
+}
+function Poses({ s, call, busy }: Props) {
+  const p = s.project!;
+  const [list, set] = useState(p.poses);
+  const [form, setForm] = useState({ name: "", tags: "", text: "" });
+  const save = (poses: typeof list) =>
+    call({
+      type: "bibleSave",
+      themes: p.bible.themes,
+      tone: p.bible.tone,
+      style: p.bible.style,
+      characters: p.characters,
+      poses,
+    });
+  return (
+    <div className="poses">
+      <p>{t("posesHint")}</p>
+      <div className="actions">
+        <button
+          disabled={busy}
+          onClick={async () => {
+            const have = new Set(list.map((x) => x.id));
+            const next = [
+              ...list,
+              ...posePresets
+                .filter((x) => !have.has(x.id))
+                .map((x) => ({ ...x, images: [] })),
+            ];
+            if (await save(next)) set(next);
+          }}
+        >
+          <Plus />
+          {t("addPresetPoses", { n: posePresets.length })}
+        </button>
+      </div>
+      <ul className="poseList">
+        {list.map((x) => (
+          <li key={x.id}>
+            <strong>{x.name}</strong> <small>{x.tags.join(", ")}</small>
+            <p>{x.text}</p>
+            <button
+              className="icon"
+              aria-label={t("remove")}
+              disabled={busy}
+              onClick={async () => {
+                const next = list.filter((y) => y.id !== x.id);
+                if (await save(next)) set(next);
+              }}
+            >
+              <Trash2 />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="grid3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const next = [
+            ...list,
+            {
+              id: "pose-" + Date.now().toString(36),
+              name: form.name.trim(),
+              tags: form.tags
+                .split(",")
+                .map((x) => x.trim())
+                .filter(Boolean),
+              text: form.text.trim(),
+              images: [],
+            },
+          ];
+          if (await save(next)) {
+            set(next);
+            setForm({ name: "", tags: "", text: "" });
+          }
+        }}
+      >
+        <label>
+          {t("poseName")}
+          <input
+            required
+            value={form.name}
+            maxLength={80}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+          />
+        </label>
+        <label>
+          {t("poseTags")}
+          <input
+            value={form.tags}
+            onChange={(e) => setForm({ ...form, tags: e.target.value })}
+          />
+        </label>
+        <label>
+          {t("poseText")}
+          <input
+            required
+            value={form.text}
+            maxLength={600}
+            onChange={(e) => setForm({ ...form, text: e.target.value })}
+          />
+        </label>
+        <button disabled={busy}>
+          <Plus />
+          {t("addPose")}
+        </button>
+      </form>
+    </div>
+  );
+}
+function Board({ s, call, busy }: Props) {
+  const chapters = s.project?.series.chapters ?? [];
+  const [sel, select] = useState("");
+  const c = chapters.find((x) => x.id === sel) ?? chapters.at(-1);
+  useEffect(() => {
+    if (c) void call({ type: "boardStatus", chapter: c.id });
+  }, [c?.id, s.jobs.filter((j) => j.status === "complete").length]);
+  if (!c) return <p>{t("boardEmpty")}</p>;
+  const cols = boardColumns.map((col) => ({
+    col,
+    pages: c.pages.filter(
+      (p) => boardColumn(p, s.board?.[p.id] ?? null) === col,
+    ),
+  }));
+  const done = cols.at(-1)!.pages.length;
+  return (
+    <div className="board">
+      <div className="line">
+        {chapters.length > 1 && (
+          <select
+            aria-label={t("chapters")}
+            value={c.id}
+            onChange={(e) => select(e.target.value)}
+          >
+            {chapters.map((x) => (
+              <option key={x.id} value={x.id}>
+                {t("chapterN", { n: x.number })} · {x.title}
+              </option>
+            ))}
+          </select>
+        )}
+        <progress
+          max={c.pages.length}
+          value={done}
+          aria-label={t("chapterProgress")}
+        />
+        <span>{t("pagesDone", { n: done, total: c.pages.length })}</span>
+      </div>
+      <div className="boardColumns">
+        {cols.map(({ col, pages }) => (
+          <section key={col} aria-label={t("col_" + col)}>
+            <h4>
+              {t("col_" + col)} <small>{pages.length}</small>
+            </h4>
+            {pages.map((p) => {
+              const st = s.board?.[p.id];
+              const overdue =
+                p.due &&
+                p.due < new Date().toISOString().slice(0, 10) &&
+                col !== "done";
+              return (
+                <article key={p.id} className={overdue ? "overdue" : ""}>
+                  <strong>{t("pageN", { n: p.number })}</strong>
+                  <small>{p.purpose}</small>
+                  {st && (
+                    <small>
+                      {t("stageCounts", {
+                        b: st.blue,
+                        g: st.graphite,
+                        i: st.ink,
+                        n: st.panels,
+                      })}
+                    </small>
+                  )}
+                  <label>
+                    {t("due")}
+                    <input
+                      type="date"
+                      disabled={busy}
+                      value={p.due ?? ""}
+                      onChange={(e) =>
+                        call({
+                          type: "chapterSave",
+                          chapter: {
+                            ...c,
+                            pages: c.pages.map((x) =>
+                              x.id === p.id
+                                ? { ...x, due: e.target.value || null }
+                                : x,
+                            ),
+                          },
+                        })
+                      }
+                    />
+                  </label>
+                </article>
+              );
+            })}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+export function StoryDesk(props: Props) {
+  const [tab, setTab] = useState<"chapters" | "bible" | "poses" | "board">(
+    "chapters",
+  );
+  if (!props.s.project) return null;
+  return (
+    <section className="storyDesk">
+      <div className="line divider">
+        <h2>{t("planning")}</h2>
+        <div className="stageTabs" role="tablist" aria-label={t("planning")}>
+          {(["chapters", "bible", "poses", "board"] as const).map((k) => (
+            <button
+              key={k}
+              role="tab"
+              aria-selected={tab === k}
+              onClick={() => setTab(k)}
+            >
+              {t("tab_" + k)}
+            </button>
+          ))}
+        </div>
+      </div>
+      {tab === "chapters" ? (
+        <Chapters {...props} />
+      ) : tab === "bible" ? (
+        <Bible {...props} />
+      ) : tab === "poses" ? (
+        <Poses {...props} />
+      ) : (
+        <Board {...props} />
+      )}
+    </section>
+  );
+}

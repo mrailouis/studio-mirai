@@ -48,23 +48,30 @@ test("create, save, reopen, avoid collisions and stale writes", async () => {
   expect((await call(save)).error).toBe("conflict");
   expect(await readFile(file, "utf8")).toBe("changed");
 });
-test.each(["timeout", "refused", "missing"])("reports %s", async (reason) => {
-  const runner = new Runner(
-    await root(),
-    () => {},
-    async ({ signal }) => {
-      if (reason === "timeout")
-        await new Promise((_, reject) =>
-          signal.addEventListener("abort", reject),
-        );
-      if (reason === "refused") throw Error("refused");
-    },
-    50,
-  );
-  await runner.enqueue();
-  await runner.tail;
-  expect(runner.history[0]).toMatchObject({ status: "failed", reason });
-});
+test.each(["timeout", "refused", "missing", "limit"])(
+  "reports %s",
+  async (reason) => {
+    const runner = new Runner(
+      await root(),
+      () => {},
+      async ({ signal }) => {
+        if (reason === "timeout")
+          await new Promise((_, reject) =>
+            signal.addEventListener("abort", reject),
+          );
+        if (reason === "refused") throw Error("refused");
+        if (reason === "limit")
+          throw Error(
+            "Image generation failed because the image tool's usage limit has been reached.",
+          );
+      },
+      50,
+    );
+    await runner.enqueue();
+    await runner.tail;
+    expect(runner.history[0]).toMatchObject({ status: "failed", reason });
+  },
+);
 test("queue, cancel and recover interrupted job", async () => {
   const dir = await root();
   const runner = new Runner(dir, () => {});

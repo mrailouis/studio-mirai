@@ -14,6 +14,7 @@ Electron + React + TypeScript. English and Japanese UI.
 - [x] M3 toolsets, blue / pencil / ink stages, alignment, real-size view, stage printing
 - [x] M4 export: tiled true-size PDF, tool map + value key, layered PSD, Japanese text in PDFs
 - [x] M5 studio identity and printed templates
+- [x] M6 story planning: bible, cast, poses, Claude chapter planner, name thumbnails, board
 
 Full plan in [docs/spec.md](docs/spec.md).
 
@@ -72,6 +73,21 @@ printer's paper or at true size. Digital screentone is planned for later.
 - **Layered PSD** at 300, 350 or 600 dpi with real physical size set. Layers: paper, blue lines,
   pencils, ink (black on transparent), an empty tone layer, panel borders, guides. Opens in Clip
   Studio Paint (it reads it as B4) and Photoshop.
+
+## Story and planning
+
+Write a premise, a cast (with how each character looks) and a style guide, then **Plan with
+Claude**: the Claude CLI turns it into a chapter with 起承転結 (or three-act) beats, pages and
+panels: shot size, angle, who's in it, the action, dialogue and sound effects. The result is
+checked against a schema before it's saved. Edit any page's script afterwards.
+
+Every planned page gets a free name thumbnail (frames, shot notes, speech balloons), and
+**Name sketch · Codex** draws a rough storyboard over the page's panel layout. **Lay out** turns
+planned pages into real layout pages with each panel's shot (and the cast's looks) filled in, ready
+for blue lines. The pose library starts with 18 presets; pose descriptions go into the drawing
+prompts. The **Board** shows every page by stage, from planned to done, with due dates.
+
+Planning needs the `claude` CLI signed in; it runs with no tools and nothing saved between runs.
 
 ## Templates
 

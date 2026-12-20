@@ -40,6 +40,7 @@ export type Context = {
   bin: string;
   // swap in a fake renderer for tests
   draw?: typeof render;
+  poses?: { id: string; text: string }[];
 };
 // pages/<page>/stages.json plus pages/<page>/stages/<version>.png
 export class Stages {
@@ -198,6 +199,10 @@ export class Stages {
           edit: !!parent,
           backDerive: r.backDerive,
           hasPrevious: !!prev,
+          poseText:
+            a?.kind === "pose"
+              ? c.poses?.find((p) => p.id === a.pose)?.text
+              : undefined,
         });
         await task.report(5);
         const draw = c.draw ?? render;

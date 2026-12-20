@@ -23,6 +23,14 @@ import { segment } from "../../packages/imaging/segment.ts";
 import { layout, bbox } from "../../packages/core/layout.ts";
 import { findPaper } from "../../packages/core/paper.ts";
 import { stageNames } from "../../packages/core/stages.ts";
+import { Planning, type ProjectView } from "../../packages/jobs/planning.ts";
+import {
+  templateForCount,
+  shotText,
+  chapterPage,
+  languageName,
+  type Chapter,
+} from "../../packages/core/plan.ts";
 import { dirname } from "node:path";
 import sharp from "sharp";
 import { findProfile } from "../../packages/core/materials.ts";
@@ -50,7 +58,8 @@ export function service(
   };
   let scenes: Scenes | undefined,
     pages: Pages | undefined,
-    stages: Stages | undefined;
+    stages: Stages | undefined,
+    planning: Planning | undefined;
   let runner: Runner | undefined,
     original = "",
     loaded = false;
@@ -92,6 +101,183 @@ export function service(
         s.project = value;
         return true;
       };
+      const view = (): ProjectView => {
+        const p = s.project!;
+        return {
+          premise: p.bible.premise,
+          themes: p.bible.themes,
+          tone: p.bible.tone,
+          style: p.bible.style,
+          cast: p.characters.map((c) => ({
+            name: c.name,
+            profile: c.profile,
+            look: c.look,
+          })),
+          direction: p.direction,
+          chapters: p.series.chapters,
+          language: languageName(p.languages.story),
+        };
+      };
+      // Chapter edits re-read the project each time: jobs finish long after they start.
+      const putChapter = async (c: Chapter) => {
+        const p = s.project!;
+        const chapters = [
+          ...p.series.chapters.filter((x) => x.id !== c.id),
+          c,
+        ].sort((a, b) => a.number - b.number);
+        if (!(await writeProject({ ...p, series: { ...p.series, chapters } })))
+          throw Error("Project changed on disk");
+      };
+      const chapterOf = (id: string) => {
+        const c = s.project!.series.chapters.find((x) => x.id === id);
+        if (!c) throw Error("Unknown chapter");
+        return c;
+      };
+      const layoutFor = async (c: Chapter, pageId: string) => {
+        const cp = c.pages.find((x) => x.id === pageId);
+        if (!cp) throw Error("Unknown page");
+        if (cp.layout && pages!.all.some((x) => x.id === cp.layout))
+          return cp.layout;
+        const made = await pages!.create(
+          templateForCount[cp.panels.length] ?? "classic-5",
+          s.project!.defaults.paper,
+          "Ch." + c.number + " p." + cp.number,
+        );
+        const order = layout(
+          made,
+          s.project!.direction,
+          s.project!.papers,
+        ).panels.map((x) => x.id);
+        const cast = view().cast;
+        cp.panels.forEach((pl, i) => {
+          if (order[i])
+            made.assign[order[i]] = {
+              kind: "shot",
+              text: shotText(pl, cast),
+              camera: pl.camera,
+              angle: pl.angle,
+            };
+        });
+        await pages!.save(made);
+        return made.id;
+      };
+      const withPage = (
+        c: Chapter,
+        pageId: string,
+        patch: (cp: Chapter["pages"][number]) => Chapter["pages"][number],
+      ): Chapter => ({
+        ...c,
+        pages: c.pages.map((x) =>
+          x.id === pageId ? chapterPage.parse(patch(x)) : x,
+        ),
+      });
+      if (
+        r.type === "chapterPlan" ||
+        r.type === "chapterSave" ||
+        r.type === "chapterDelete" ||
+        r.type === "chapterLayout" ||
+        r.type === "chapterName" ||
+        r.type === "namePreview" ||
+        r.type === "boardStatus" ||
+        r.type === "bibleSave"
+      ) {
+        if (!s.project || !planning || !pages || !runner)
+          return { ...s, error: "invalid" };
+        if (r.type === "namePreview")
+          return { ...s, preview: await planning.namePreview(r.version) };
+        if (r.type === "boardStatus") {
+          const board: NonNullable<typeof s.board> = {};
+          for (const cp of chapterOf(r.chapter).pages) {
+            const pg = cp.layout
+              ? pages.all.find((x) => x.id === cp.layout)
+              : undefined;
+            if (!pg || !stages) continue;
+            const L = layout(pg, s.project.direction, s.project.papers);
+            const count = {
+              panels: L.panels.length,
+              blue: 0,
+              graphite: 0,
+              ink: 0,
+            };
+            for (const x of L.panels)
+              for (const st of stageNames)
+                if (await stages.current(pg.id, x.id, st)) count[st]++;
+            board[cp.id] = count;
+          }
+          return { ...s, board };
+        }
+        if (r.type === "bibleSave") {
+          if (
+            !(await writeProject({
+              ...s.project,
+              bible: {
+                ...s.project.bible,
+                themes: r.themes,
+                tone: r.tone,
+                style: r.style,
+              },
+              characters: r.characters,
+              poses: r.poses,
+            }))
+          )
+            return { ...s, error: "conflict" };
+        } else if (r.type === "chapterPlan") {
+          if (runner.pending.size >= 20) return { ...s, error: "busy" };
+          await planning.plan(r, view(), runner, s.settings.claude, putChapter);
+        } else if (r.type === "chapterSave") {
+          chapterOf(r.chapter.id);
+          await putChapter(r.chapter);
+        } else if (r.type === "chapterDelete") {
+          chapterOf(r.id);
+          if (
+            !(await writeProject({
+              ...s.project,
+              series: {
+                ...s.project.series,
+                chapters: s.project.series.chapters.filter(
+                  (c) => c.id !== r.id,
+                ),
+              },
+            }))
+          )
+            return { ...s, error: "conflict" };
+        } else if (r.type === "chapterLayout") {
+          let c = chapterOf(r.chapter);
+          for (const cp of c.pages)
+            if (r.page === null || cp.id === r.page) {
+              const id = await layoutFor(c, cp.id);
+              c = withPage(c, cp.id, (x) => ({ ...x, layout: id }));
+            }
+          await putChapter(c);
+          s.pages = pages.all;
+        } else {
+          let c = chapterOf(r.chapter);
+          const id = await layoutFor(c, r.page);
+          c = withPage(c, r.page, (x) => ({ ...x, layout: id }));
+          await putChapter(c);
+          s.pages = pages.all;
+          const cp = c.pages.find((x) => x.id === r.page)!;
+          await planning.name(
+            c,
+            cp,
+            pages.get(id),
+            view(),
+            s.project.papers,
+            runner,
+            s.settings.codex,
+            async (version) => {
+              const now = chapterOf(r.chapter);
+              await putChapter(
+                withPage(now, r.page, (x) => ({
+                  ...x,
+                  names: [...x.names, version].slice(-40),
+                })),
+              );
+            },
+          );
+        }
+        return s;
+      }
       const profileNow = () =>
         findProfile(s.project?.defaults.materials, s.settings.profiles);
       if (
@@ -129,6 +315,7 @@ export function service(
             scenes,
             runner,
             bin: s.settings.codex,
+            poses: s.project.poses,
           });
         }
         s.stages = await stages.load(r.page);
@@ -383,6 +570,21 @@ export function service(
             !["failed", "interrupted", "cancelled"].includes(previous.status))
         )
           return { ...s, error: "invalid" };
+        if (previous?.chapter && s.folder && s.project) {
+          const kind = previous.label === "plan" ? "plan" : "name";
+          const saved = JSON.parse(
+            await readFile(
+              join(
+                s.folder,
+                "jobs",
+                previous.time + "-" + kind + "-" + previous.id,
+                "request.json",
+              ),
+              "utf8",
+            ),
+          );
+          return handle(saved);
+        }
         if (
           previous?.page &&
           runner &&
@@ -413,6 +615,7 @@ export function service(
             scenes,
             runner,
             bin: s.settings.codex,
+            poses: s.project.poses,
           });
           s.stages = await stages.load(saved.page);
           return s;
@@ -445,6 +648,7 @@ export function service(
           scenes = undefined;
           pages = undefined;
           stages = undefined;
+          planning = undefined;
           delete s.stages;
           delete s.scenes;
           delete s.pages;
@@ -509,6 +713,7 @@ export function service(
         );
         await sheets.restore();
         pages = sheets;
+        planning = new Planning(folder);
         stages = new Stages(join(folder, "pages"));
         delete s.stages;
         s.pages = sheets.all;

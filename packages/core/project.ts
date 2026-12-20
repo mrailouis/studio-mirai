@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { paper } from "./paper.ts";
+import { chapter } from "./plan.ts";
 export const name = z
   .string()
   .trim()
@@ -14,22 +15,6 @@ const asset = z.looseObject({
   id: z.string(),
   name: z.string(),
   images: strings.default([]),
-});
-const panel = z.looseObject({
-  id: z.string(),
-  shot: z.string(),
-  camera: z.string(),
-  characters: strings,
-  action: z.string(),
-  dialogue: strings,
-  sfx: strings,
-  stages: z.record(z.string(), z.string()),
-});
-const page = z.looseObject({ id: z.string(), panels: z.array(panel) });
-const chapter = z.looseObject({
-  id: z.string(),
-  title: z.string(),
-  pages: z.array(page),
 });
 export const project = z.looseObject({
   schemaVersion: z.literal(1),
@@ -50,13 +35,17 @@ export const project = z.looseObject({
   characters: z.array(
     asset.extend({
       profile: z.string(),
+      // how they look, fed into drawing prompts
+      look: z.string().max(1000).default(""),
       expressions: strings,
       outfits: strings,
     }),
   ),
   locations: z.array(asset),
   props: z.array(asset),
-  poses: z.array(asset.extend({ tags: strings })),
+  poses: z.array(
+    asset.extend({ tags: strings, text: z.string().max(600).default("") }),
+  ),
   series: z.looseObject({ chapters: z.array(chapter) }),
   // Custom paper presets measured with the calibration screen.
   papers: z.array(paper).max(40).default([]),

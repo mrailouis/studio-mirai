@@ -24,7 +24,7 @@ try {
   await click("New project");
   await page.locator("input").fill("未来 Test");
   await click("Create project");
-  await page.locator("textarea").fill("Opening scene");
+  await page.getByLabel("Premise").fill("Opening scene");
   await click("Save changes");
   await page.getByText("Saved", { exact: true }).waitFor();
   await click("Run test job");
@@ -36,7 +36,7 @@ try {
   page = await launch();
   await click("フォルダーを開く");
   await page.getByText("完了 · 100%").waitFor();
-  assert.equal(await page.locator("textarea").inputValue(), "Opening scene");
+  assert.equal(await page.getByLabel("あらすじ").inputValue(), "Opening scene");
   await click("設定");
   await page.getByText("変更を保存", { exact: true }).last().waitFor();
   await page

@@ -70,13 +70,13 @@ const angle: Record<string, string> = {
   bird: "from directly above",
   worm: "from directly below",
 };
-export function describe(a: Assignment | undefined) {
+export function describe(a: Assignment | undefined, poseText = "") {
   if (!a) return "";
   if (a.kind === "shot")
     return "Shot: " + camera[a.camera] + " " + angle[a.angle] + ". " + a.text;
   if (a.kind === "scene")
     return "Follow the attached reference.png for composition, figures and setting.";
-  return "Use the attached pose reference.";
+  return "Figure pose: " + (poseText || "as in the pose reference") + ".";
 }
 export function stagePrompt(o: {
   stage: StageName;
@@ -89,6 +89,7 @@ export function stagePrompt(o: {
   edit: boolean;
   backDerive: boolean;
   hasPrevious: boolean;
+  poseText?: string;
 }) {
   const frame =
     "One manga panel, " +
@@ -111,7 +112,7 @@ export function stagePrompt(o: {
     body = [
       "Draw the construction underdrawing (アタリ) a manga artist makes before pencils: gesture lines, figure construction with simple masses, centre lines and joints, face guide lines, a perspective grid with the horizon line and vanishing points, and rough blocks for props and background.",
       "Black lines only on pure white. Light, loose, searching lines, like a quick layout sketch. Simple shapes only: no shading, no hatching, no texture, no weather or particle effects, no finished faces or detail.",
-      describe(o.assignment),
+      describe(o.assignment, o.poseText),
     ];
   else if (o.stage === "graphite")
     body = [
@@ -119,7 +120,7 @@ export function stagePrompt(o: {
       trace,
       "Line pencils only: clean contours with the intended line weight, clothing folds, hair flow, faces and background lines. No tonal shading, no hatching, no smudging. Mark areas meant to be solid black with clearly visible × marks and areas meant for tone or grey with a few light diagonal strokes.",
       "Graphite pencil, grayscale on white.",
-      describe(o.assignment),
+      describe(o.assignment, o.poseText),
     ];
   else
     body = [
@@ -131,7 +132,7 @@ export function stagePrompt(o: {
             trace,
             "Drop the × and diagonal marks; turn them into the fills they stand for.",
           ]
-        : [describe(o.assignment)]),
+        : [describe(o.assignment, o.poseText)]),
       ...(o.profile
         ? inkRules(o.profile)
         : ["Pure black ink on white with hatching for values."]),

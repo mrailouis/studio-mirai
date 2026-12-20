@@ -26,6 +26,7 @@ import { Landscape } from "../../packages/brand/Landscape";
 import "./style.css";
 import { SceneDesk } from "./SceneDesk";
 import { PageDesk } from "./PageDesk";
+import { StoryDesk } from "./StoryDesk";
 
 const desktop = (window as Window & { studio?: Bridge }).studio;
 const api: Bridge = desktop ?? {
@@ -159,13 +160,18 @@ function App() {
   useEffect(() => {
     const stop = api.listen((value) => {
       const item = job.parse(value);
-      if (item.scene && item.status === "complete") {
+      if ((item.scene || item.chapter) && item.status === "complete") {
         void api
           .call({ type: "load" })
           .then((result) =>
             set((old) =>
               old.folder === result.folder
-                ? { ...old, scenes: result.scenes }
+                ? {
+                    ...old,
+                    scenes: result.scenes,
+                    project: result.project,
+                    pages: result.pages,
+                  }
                 : old,
             ),
           )
@@ -307,6 +313,7 @@ function App() {
             <h1>{p.name}</h1>
             <p>{s.folder}</p>
             <SceneDesk key={p.id} api={api} s={s} call={call} busy={busy} />
+            <StoryDesk api={api} s={s} call={call} busy={busy} />
             <PageDesk
               key={"pages-" + p.id}
               api={api}
@@ -390,9 +397,11 @@ function App() {
                     <article key={j.id}>
                       <div className="line">
                         <strong>
-                          {j.page
-                            ? t("stage_" + (j.label?.split("|")[0] ?? "job"))
-                            : t(j.scene ? "scenes" : "proof")}
+                          {j.chapter
+                            ? t(j.label === "plan" ? "jobPlan" : "jobName")
+                            : j.page
+                              ? t("stage_" + (j.label?.split("|")[0] ?? "job"))
+                              : t(j.scene ? "scenes" : "proof")}
                         </strong>
                         <span role="status">
                           {t(j.status)} · {j.progress}%

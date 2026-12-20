@@ -5,6 +5,7 @@ import { page } from "./layout.ts";
 import { paper } from "./paper.ts";
 import { profile } from "./materials.ts";
 import { templateIds } from "./templates.ts";
+import { chapter } from "./plan.ts";
 import { stageRequest, stageStore, stageNames, printStages } from "./stages.ts";
 const paperId = z.string().regex(/^[a-z0-9-]{1,40}$/);
 export const preferences = z.object({
@@ -87,6 +88,36 @@ export const request = z.discriminatedUnion("type", [
     }),
   }),
   z.object({ type: z.literal("brandExport") }),
+  z.object({
+    type: z.literal("chapterPlan"),
+    number: z.int().min(1).max(999),
+    title: z.string().max(120),
+    pages: z.int().min(1).max(60),
+    structure: z.enum(["kishotenketsu", "three-act", "free"]),
+    notes: z.string().max(4000),
+  }),
+  z.object({ type: z.literal("chapterSave"), chapter }),
+  z.object({ type: z.literal("chapterDelete"), id: z.uuid() }),
+  z.object({
+    type: z.literal("chapterLayout"),
+    chapter: z.uuid(),
+    page: z.string().max(40).nullable(),
+  }),
+  z.object({
+    type: z.literal("chapterName"),
+    chapter: z.uuid(),
+    page: z.string().max(40),
+  }),
+  z.object({ type: z.literal("namePreview"), version: z.uuid() }),
+  z.object({ type: z.literal("boardStatus"), chapter: z.uuid() }),
+  z.object({
+    type: z.literal("bibleSave"),
+    themes: z.array(z.string().max(80)).max(30),
+    tone: z.string().max(400),
+    style: z.string().max(1000),
+    characters: project.shape.characters,
+    poses: project.shape.poses,
+  }),
   z.object({ type: z.literal("paperSave"), paper }),
   z.object({ type: z.literal("paperDelete"), id: paperId }),
   z.object({ type: z.literal("testPrint") }),
@@ -105,9 +136,10 @@ export const job = z.object({
   ]),
   scene: z.uuid().optional(),
   page: z.uuid().optional(),
+  chapter: z.uuid().optional(),
   label: z.string().max(120).optional(),
   detail: z.string().optional(),
-  reason: z.enum(["missing", "timeout", "failure", "refused"]).optional(),
+  reason: z.enum(["missing", "timeout", "failure", "refused", "limit"]).optional(),
 });
 const detection = z.object({
   path: z.string().optional(),
@@ -118,6 +150,18 @@ export const state = z.object({
   scenes: z.array(scene).optional(),
   pages: z.array(page).optional(),
   stages: stageStore.optional(),
+  // per chapter page: panels in its layout and how many have each stage
+  board: z
+    .record(
+      z.string(),
+      z.object({
+        panels: z.int(),
+        blue: z.int(),
+        graphite: z.int(),
+        ink: z.int(),
+      }),
+    )
+    .optional(),
   exported: z.string().optional(),
   preview: z.string().optional(),
   settings,

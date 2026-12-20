@@ -43,7 +43,7 @@ export class Runner {
     for (const entry of await readdir(this.root, { withFileTypes: true })) {
       if (
         !entry.isDirectory() ||
-        !/^\d+-(?:fake|scene|stage)-[a-f0-9-]{36}$/.test(entry.name)
+        !/^\d+-(?:fake|scene|stage|plan|name)-[a-f0-9-]{36}$/.test(entry.name)
       )
         continue;
       const file = join(this.root, entry.name, "status.json");
@@ -59,7 +59,11 @@ export class Runner {
   async enqueue(options?: {
     scene?: string;
     page?: string;
+    chapter?: string;
     label?: string;
+    // job kind in the folder name, and the file that must exist when it succeeds
+    kind?: "scene" | "stage" | "plan" | "name";
+    expect?: string;
     request: unknown;
     run: (task: Task) => Promise<void>;
   }) {
@@ -68,6 +72,7 @@ export class Runner {
       time: Date.now(),
       scene: options?.scene,
       page: options?.page,
+      chapter: options?.chapter,
       label: options?.label,
       progress: 0,
       status: "queued",
@@ -75,7 +80,11 @@ export class Runner {
     const dir = join(
       this.root,
       item.time +
-        (options ? (options.page ? "-stage-" : "-scene-") : "-fake-") +
+        "-" +
+        (options
+          ? (options.kind ?? (options.page ? "stage" : "scene"))
+          : "fake") +
+        "-" +
         item.id,
     );
     await mkdir(dir);
@@ -124,7 +133,12 @@ export class Runner {
           if (
             !(
               await stat(
-                join(dir, options ? "out/image.png" : "out/proof.svg"),
+                join(
+                  dir,
+                  options
+                    ? (options.expect ?? "out/image.png")
+                    : "out/proof.svg",
+                ),
               ).catch(() => null)
             )?.size
           ) {
@@ -143,7 +157,12 @@ export class Runner {
               ? "timeout"
               : e instanceof Error && e.message === "refused"
                 ? "refused"
-                : "failure";
+                : e instanceof Error &&
+                    /usage limit|rate limit|quota|too many requests/i.test(
+                      e.message,
+                    )
+                  ? "limit"
+                  : "failure";
         } finally {
           this.pending.delete(item.id);
           await save();

@@ -835,3 +835,157 @@ progress {
     grid-template-columns: 1fr;
   }
 }
+/* Story and planning (M6) */
+.storyDesk .stageTabs {
+  flex-wrap: wrap;
+}
+.chapters,
+.bible,
+.poses,
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-block: 15px;
+}
+.planForm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: var(--rule);
+  border-radius: 5px;
+  padding: 14px;
+}
+.beats {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+.beat {
+  border-inline-start: 4px solid #66bbe0;
+  padding: 6px 10px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.beat.ki,
+.beat.setup {
+  border-color: #66bbe0;
+}
+.beat.sho,
+.beat.confrontation {
+  border-color: #8c6bb1;
+}
+.beat.ten {
+  border-color: var(--red);
+}
+.beat.ketsu,
+.beat.resolution {
+  border-color: #2ca02c;
+}
+.chapterGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+.chapterPage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chapterPage .actions {
+  flex-wrap: wrap;
+  margin-top: 0;
+}
+.nameThumb {
+  width: 100%;
+  aspect-ratio: 257 / 364;
+  background: #fff;
+  border: var(--rule);
+  display: block;
+}
+.panelScript {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.panelScript .toolGroup {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+.castRow {
+  display: grid;
+  grid-template-columns: 1fr 2fr 2fr auto;
+  align-items: start;
+}
+.poseList {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+}
+.poseList li {
+  border: var(--rule);
+  border-radius: 5px;
+  padding: 8px 10px;
+  position: relative;
+}
+.poseList li .icon {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+}
+.poseList p {
+  font-size: 13px;
+  margin-top: 4px;
+}
+.boardColumns {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(130px, 1fr));
+  gap: 10px;
+  overflow-x: auto;
+}
+.boardColumns section {
+  background: #f1eee6;
+  border-radius: 5px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 120px;
+}
+.boardColumns h4 {
+  margin: 0;
+  font-size: 13px;
+}
+.boardColumns article {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.boardColumns article.overdue {
+  border-color: var(--red);
+}
+.board progress {
+  flex: 1;
+}
+@media (max-width: 850px) {
+  .castRow {
+    grid-template-columns: 1fr;
+  }
+}
+.storyDesk small {
+  color: #6a675e;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 500;
+}
+.storyDesk small:before {
+  display: none;
+}
