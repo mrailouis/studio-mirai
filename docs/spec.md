@@ -1,6 +1,6 @@
 # Studio Mirai · スタジオ未来 — Product & Technical Spec
 
-> Status: draft. M0–M4 are built.
+> Status: draft. M0–M5 are built.
 > Sister project with reusable patterns: `../character-studio/` (see its `CONTEXT.md`).
 > 未来 (*mirai*, "future") is the studio's Japanese name and seal.
 
@@ -336,7 +336,8 @@ overridden.
 - Tokens: non-photo blue `#7FC8E8` (approx., tune for printers), ink black `#111`, paper
   cream `#F7F3EA`, seal red `#C8312B`. Fonts: Noto Sans JP / Noto Serif JP (CJK), a Latin
   display face for the wordmark; all embedded and subset in PDFs.
-- Logo design is a roadmap item (§15); placeholders until then.
+- Seal and wordmark live in `packages/brand` (marks.ts, seal.svg, wordmark.svg); PDFs draw them
+  with the embedded M PLUS 1p font.
 
 ### Templates (all bilingual, all with the studio title block)
 - **Manuscript sheet** for each paper preset (frames, crop marks, page number box).

@@ -806,3 +806,32 @@ progress {
 .cardCalibration label {
   width: min(520px, 100%);
 }
+/* Templates (M5) */
+.templatesDesk {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-block: 15px;
+}
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.templateGrid.big {
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+}
+.templateGrid button[aria-pressed="true"] {
+  border-color: var(--red);
+  box-shadow: 0 0 0 1px var(--red);
+}
+.templatePreview {
+  width: 100%;
+  height: 210px;
+  background: #ece9e0;
+}
+@media (max-width: 700px) {
+  .grid3 {
+    grid-template-columns: 1fr;
+  }
+}

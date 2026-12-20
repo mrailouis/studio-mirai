@@ -16,6 +16,8 @@ import { Pages } from "../../packages/jobs/pages.ts";
 import { Stages, printImages } from "../../packages/jobs/stages.ts";
 import { setFont, toolMap } from "../../packages/export/pdf.ts";
 import { buildPsd } from "../../packages/export/psd.ts";
+import { printTemplates } from "../../packages/export/templates.ts";
+import { sealSvg, wordmarkSvg } from "../../packages/brand/marks.ts";
 import { classify } from "../../packages/imaging/toolmap.ts";
 import { segment } from "../../packages/imaging/segment.ts";
 import { layout, bbox } from "../../packages/core/layout.ts";
@@ -138,6 +140,8 @@ export function service(
         r.type === "pageDelete" ||
         r.type === "pagePrint" ||
         r.type === "pageExport" ||
+        r.type === "templatePrint" ||
+        r.type === "brandExport" ||
         r.type === "paperSave" ||
         r.type === "paperDelete" ||
         r.type === "testPrint"
@@ -178,6 +182,52 @@ export function service(
                   r.stage,
                   profileNow()?.shading ?? null,
                 ),
+          );
+        } else if (r.type === "templatePrint") {
+          if (!known(r.paper)) return { ...s, error: "invalid" };
+          const paper = findPaper(r.paper, papers);
+          const target = findPaper(s.settings.printer.paper, papers);
+          const mode =
+            r.mode === "fit"
+              ? {
+                  kind: "fit" as const,
+                  target,
+                  margin: s.settings.printer.margin,
+                  correction: s.settings.correction,
+                }
+              : r.mode === "tiled"
+                ? {
+                    kind: "tiled" as const,
+                    target,
+                    margin: s.settings.printer.margin,
+                    correction: s.settings.correction,
+                  }
+                : { kind: "true" as const, correction: s.settings.correction };
+          s.exported = await pages.write(
+            "templates-" +
+              (r.ids.length === 1 ? r.ids[0] : "set") +
+              "-" +
+              paper.id +
+              "-" +
+              r.mode,
+            await printTemplates(
+              r.ids,
+              paper,
+              mode,
+              r.fill,
+              s.project.direction,
+            ),
+          );
+        } else if (r.type === "brandExport") {
+          await pages.write(
+            "studio-mirai-wordmark",
+            new TextEncoder().encode(wordmarkSvg()),
+            ".svg",
+          );
+          s.exported = await pages.write(
+            "studio-mirai-seal",
+            new TextEncoder().encode(sealSvg()),
+            ".svg",
           );
         } else if (r.type === "pageExport") {
           if (!stages) return { ...s, error: "invalid" };

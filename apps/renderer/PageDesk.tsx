@@ -12,9 +12,11 @@ import {
   Sparkles,
   Maximize,
   Wrench,
+  Stamp,
 } from "lucide-react";
 import { StagePanel, RealSize, useStageImages, currentOf } from "./StagePanel";
 import { Workflows } from "./Workflows";
+import { Templates } from "./Templates";
 import {
   stageNames,
   previousStage,
@@ -1377,7 +1379,9 @@ function Calibration({
 }
 export function PageDesk(props: Props) {
   const { s, call, busy } = props;
-  const [mode, setMode] = useState<"" | "new" | "paper" | "tools">(""),
+  const [mode, setMode] = useState<
+      "" | "new" | "paper" | "tools" | "templates"
+    >(""),
     [sel, select] = useState("");
   const list = s.pages ?? [];
   const current = list.find((p) => p.id === sel) ?? list[0];
@@ -1390,6 +1394,13 @@ export function PageDesk(props: Props) {
       <div className="line divider">
         <h2>{t("pages")}</h2>
         <div className="actions">
+          <button
+            onClick={() => setMode("templates")}
+            disabled={busy || mode === "templates"}
+          >
+            <Stamp />
+            {t("templates")}
+          </button>
           <button
             onClick={() => setMode("tools")}
             disabled={busy || mode === "tools"}
@@ -1423,6 +1434,8 @@ export function PageDesk(props: Props) {
       )}
       {mode === "new" ? (
         <Picker s={s} call={call} done={() => setMode("")} />
+      ) : mode === "templates" ? (
+        <Templates s={s} call={call} busy={busy} done={() => setMode("")} />
       ) : mode === "tools" ? (
         <Workflows s={s} call={call} busy={busy} done={() => setMode("")} />
       ) : mode === "paper" ? (

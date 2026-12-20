@@ -13,7 +13,7 @@ Electron + React + TypeScript. English and Japanese UI.
 - [x] M2 paper presets, page layouts, panel editor, true-size and scaled PDF print, calibration
 - [x] M3 toolsets, blue / pencil / ink stages, alignment, real-size view, stage printing
 - [x] M4 export: tiled true-size PDF, tool map + value key, layered PSD, Japanese text in PDFs
-- [ ] M5 printed templates (slates, timesheets, character sheets)
+- [x] M5 studio identity and printed templates
 
 Full plan in [docs/spec.md](docs/spec.md).
 
@@ -72,6 +72,20 @@ printer's paper or at true size. Digital screentone is planned for later.
 - **Layered PSD** at 300, 350 or 600 dpi with real physical size set. Layers: paper, blue lines,
   pencils, ink (black on transparent), an empty tone layer, panel borders, guides. Opens in Clip
   Studio Paint (it reads it as B4) and Photoshop.
+
+## Templates
+
+**Templates** prints studio paperwork with the STUDIO MIRAI wordmark and 未来 seal, labelled in
+Japanese and English, on any paper preset (true size, fitted or tiled):
+
+- manuscript sheet with crop marks, title fields and a ノンブル box
+- production slate (project, chapter, page, panel, stage ticks, artist, date, version, scale)
+- timesheet: 6 seconds / 144 frames at 24 fps, action, cels A–F and camera columns
+- character sheet (5-view turnaround with head-height guides, expressions, outfit notes)
+- pose sheet, name (storyboard) sheet with right-to-left spreads
+- decals: wordmarks, seals, 承認 / 要修正 / 完成 stamps and folder labels
+
+The logo and seal are also in `packages/brand/` as SVG.
 
 ## Projects
 

@@ -125,6 +125,41 @@ try {
     await readFile(join(folder, "project.json"), "utf8"),
   );
   assert.equal(project.papers[0].frame.w, 178);
+  // M5 templates: all seven, true size on A4 manuscript paper, plus brand files
+  await click("Templates");
+  await page.getByLabel("How to print").selectOption("true");
+  await page
+    .locator(".templatesDesk")
+    .getByLabel("Paper")
+    .selectOption("jp-a4-manuscript");
+  await page.getByLabel("Artist (prefill)").fill("mrai");
+  await click("Select all");
+  await click("Print 7 templates (PDF)");
+  await page
+    .locator(".exported code")
+    .filter({ hasText: "templates-set-jp-a4-manuscript-true" })
+    .waitFor();
+  const set = await PDFDocument.load(
+    await readFile(await page.locator(".exported code").innerText()),
+  );
+  assert.equal(set.getPageCount(), 7);
+  near(set.getPage(0).getWidth(), mmPt(210));
+  near(set.getPage(6).getHeight(), mmPt(297));
+  await click("Logo and seal (SVG)");
+  await page
+    .locator(".exported code")
+    .filter({ hasText: "studio-mirai-seal" })
+    .waitFor();
+  assert.match(
+    await readFile(await page.locator(".exported code").innerText(), "utf8"),
+    /未/,
+  );
+  if (shots)
+    await page.screenshot({
+      path: join(shots, "templates.png"),
+      fullPage: true,
+    });
+  await click("Close");
   // Japanese switches the page desk too
   await page.getByLabel("Language").selectOption("ja");
   await page.getByRole("heading", { name: "ページ" }).waitFor();

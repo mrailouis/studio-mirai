@@ -99,8 +99,14 @@ else
       });
       // Open freshly written print PDFs in the system viewer.
       if (result?.exported && !test) {
-        if (input.type === "pagePrint" || input.type === "testPrint")
+        if (
+          input.type === "pagePrint" ||
+          input.type === "testPrint" ||
+          input.type === "templatePrint"
+        )
           void shell.openPath(result.exported);
+        else if (input.type === "brandExport")
+          shell.showItemInFolder(result.exported);
         else if (input.type === "pageExport") {
           // PDFs open in the viewer; large PSDs are shown in Finder to open in CSP/Photoshop
           if (result.exported.endsWith(".pdf"))

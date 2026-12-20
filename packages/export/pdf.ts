@@ -39,8 +39,8 @@ import {
   type ToolClass,
 } from "../imaging/toolmap.ts";
 // Non-photo blue: guides that disappear when scanned in monochrome.
-const blue = rgb(0.4, 0.73, 0.88);
-const black = rgb(0, 0, 0);
+export const blue = rgb(0.4, 0.73, 0.88);
+export const black = rgb(0, 0, 0);
 export type PrintMode =
   | { kind: "true"; correction?: number }
   | { kind: "fit"; target: Paper; margin?: number; correction?: number }
@@ -57,14 +57,15 @@ let unicodeFont: Uint8Array | null = null;
 export function setFont(bytes: Uint8Array | null) {
   unicodeFont = bytes;
 }
-type Pen = {
+export const unicodeReady = () => !!unicodeFont;
+export type Pen = {
   page: PDFPage;
   font: PDFFont;
   // mm on the source sheet → PDF points on the output page
   map: (p: Pt) => { x: number; y: number };
   s: number;
 };
-function pen(
+export function pen(
   page: PDFPage,
   font: PDFFont,
   s: number,
@@ -79,7 +80,7 @@ function pen(
     map: ([x, y]) => ({ x: pt(ox + x * s), y: pt(height - (oy + y * s)) }),
   };
 }
-function line(d: Pen, a: Pt, b: Pt, width: number, color = blue) {
+export function line(d: Pen, a: Pt, b: Pt, width: number, color = blue) {
   d.page.drawLine({
     start: d.map(a),
     end: d.map(b),
@@ -88,7 +89,7 @@ function line(d: Pen, a: Pt, b: Pt, width: number, color = blue) {
     lineCap: LineCapStyle.Butt,
   });
 }
-function poly(
+export function poly(
   d: Pen,
   points: Pt[],
   width: number,
@@ -118,7 +119,13 @@ const rect = (r: Rect): Pt[] => [
   [r.x + r.w, r.y + r.h],
   [r.x, r.y + r.h],
 ];
-function text(d: Pen, value: string, at: Pt, size: number, color = blue) {
+export function text(
+  d: Pen,
+  value: string,
+  at: Pt,
+  size: number,
+  color = blue,
+) {
   // Helvetica is WinAnsi only; with the Unicode font everything prints as written.
   const safe = unicodeFont
     ? value
@@ -136,7 +143,7 @@ function text(d: Pen, value: string, at: Pt, size: number, color = blue) {
   });
 }
 /** トンボ: double corner marks at trim and bleed, plus centre marks, outside the bleed. */
-function cropMarks(d: Pen, trim: Rect, bleed: number) {
+export function cropMarks(d: Pen, trim: Rect, bleed: number) {
   const len = 9,
     w = 0.1;
   const corners: [number, number, number, number][] = [
@@ -198,7 +205,7 @@ function ruler(d: Pen, at: Pt, vertical = false) {
   for (let i = 0; i <= 100; i++)
     line(d, p(i, 0), p(i, i % 10 ? -1 : i % 50 ? -2 : -3), 0.1, black);
 }
-function sheetGuides(d: Pen, paper: Paper, dx: number) {
+export function sheetGuides(d: Pen, paper: Paper, dx: number) {
   const g = geometry(paper);
   const shift = (r: Rect): Rect => ({ ...r, x: r.x + dx });
   if (g.trim && g.bleed) {
@@ -215,13 +222,13 @@ async function embedFont(doc: PDFDocument) {
   // Full embed: pdf-lib's fontkit subsetting drops glyphs from this font.
   return doc.embedFont(unicodeFont, { subset: false });
 }
-type Entry = {
+export type Entry = {
   d: Pen;
   // which sheet of a spread
   sheet: number;
   tile?: { t: Tile; plan: ReturnType<typeof tilePlan>; page: Pen };
 };
-async function document(
+export async function document(
   sheets: { w: number; h: number },
   mode: PrintMode,
   count: number,
@@ -292,7 +299,7 @@ async function document(
   return { doc, entries, s, label, font };
 }
 /** Clip a tile page to its printable area so neighbours overlap cleanly. */
-function clipTile(e: Entry) {
+export function clipTile(e: Entry) {
   const { plan, page } = e.tile!;
   const m = plan.margin;
   const a = page.map([m, m]),
@@ -309,7 +316,7 @@ function clipTile(e: Entry) {
   );
 }
 /** Registration crosses in the overlap bands (same source spot on both sheets), cut lines, label. */
-function tileMarks(e: Entry, label: string) {
+export function tileMarks(e: Entry, label: string) {
   const { t, plan, page } = e.tile!;
   const d = e.d;
   const cross = (x: number, y: number) => {

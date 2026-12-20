@@ -4,6 +4,7 @@ import { sceneCommands, scene } from "./scene.ts";
 import { page } from "./layout.ts";
 import { paper } from "./paper.ts";
 import { profile } from "./materials.ts";
+import { templateIds } from "./templates.ts";
 import { stageRequest, stageStore, stageNames, printStages } from "./stages.ts";
 const paperId = z.string().regex(/^[a-z0-9-]{1,40}$/);
 export const preferences = z.object({
@@ -74,6 +75,18 @@ export const request = z.discriminatedUnion("type", [
     version: z.uuid(),
   }),
   z.object({ type: z.literal("projectProfile"), id: paperId.nullable() }),
+  z.object({
+    type: z.literal("templatePrint"),
+    ids: z.array(z.enum(templateIds)).min(1).max(templateIds.length),
+    paper: paperId,
+    mode: z.enum(["true", "fit", "tiled"]),
+    fill: z.object({
+      project: z.string().max(80).optional(),
+      chapter: z.string().max(40).optional(),
+      artist: z.string().max(60).optional(),
+    }),
+  }),
+  z.object({ type: z.literal("brandExport") }),
   z.object({ type: z.literal("paperSave"), paper }),
   z.object({ type: z.literal("paperDelete"), id: paperId }),
   z.object({ type: z.literal("testPrint") }),
