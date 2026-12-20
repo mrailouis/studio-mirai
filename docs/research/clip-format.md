@@ -30,10 +30,14 @@ Tested against CLIP STUDIO PAINT EX 4.1.4 (macOS), 2026-12-20.
 - **Proven:** copying a CSP-made `EffectTone` onto raster layers of another CSP-made file, then
   rewriting the `SQLi` chunk, opens in CSP as native, editable tone layers (shown as
   "60.0 LPI / 40% Circle").
-- **Not yet decoded:** the density mode ("use specified density" vs. density from the layer's
-  own grey), which we need so one layer can carry several tone values, and why specified-density
-  tone filled whole 256 px tiles instead of only painted pixels.
-- **Needed:** one CSP-made sample with a raster layer whose Tone density follows the image.
+- **Decoded (2026-12-20, from a CSP-made raster tone sample):** after the `EffectTone` name,
+  +0 u32 enabled · +4 f64 canvas resolution (dpi) · +16 u32 1 · **+20 u32 density mode**
+  (0 = use colour of image, 2 = use specified density) · +24 u32 density % · +28 f64 frequency
+  (lpi) · +40 u32 dot type (1 = circle) · +48 u32 angle. A raster layer gets mode 0 by default:
+  dots only where the layer has pixels, density from their grey. (Specified density fills whole
+  256 px tiles, which is why the first experiment covered a rectangle.)
+- The raster sample's whole `LayerEffectInfo` blob is kept as a template in
+  `packages/export/clip/tone-effect.b64`; we patch resolution, mode, frequency and angle.
 
 ## Route we're taking
 1. Studio Mirai writes a layered PSD (ink, one grey layer per tone value, guides).

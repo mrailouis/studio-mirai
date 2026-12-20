@@ -37,6 +37,9 @@ import {
   reviewPage,
 } from "../../packages/jobs/reviews.ts";
 import { Drawings } from "../../packages/jobs/drawings.ts";
+import { Tones, type Inputs } from "../../packages/jobs/tone.ts";
+import { palette } from "../../packages/core/tone.ts";
+import { printSheetImage } from "../../packages/export/pdf.ts";
 import { framesImage } from "../../packages/jobs/planning.ts";
 import { routePlan, type StoredReview } from "../../packages/core/review.ts";
 import {
@@ -77,7 +80,8 @@ export function service(
     planning: Planning | undefined,
     editor: Editor | undefined,
     characters: Characters | undefined,
-    drawings: Drawings | undefined;
+    drawings: Drawings | undefined,
+    tones: Tones | undefined;
   let runner: Runner | undefined,
     original = "",
     loaded = false;
@@ -477,6 +481,124 @@ export function service(
           );
         }
         s.drawing = await drawings.load(r.page);
+        return s;
+      }
+      if (
+        r.type === "toneLoad" ||
+        r.type === "toneOverlay" ||
+        r.type === "toneSuggest" ||
+        r.type === "toneFind" ||
+        r.type === "toneAssign" ||
+        r.type === "toneExport"
+      ) {
+        if (!s.project || !drawings || !tones || !pages || !runner)
+          return { ...s, error: "invalid" };
+        const pg = pages.get(r.page);
+        const L = layout(pg, s.project.direction, s.project.papers);
+        const current = await drawings.current(r.page);
+        const inputs = (): Inputs => {
+          if (!current) throw Error("Import your drawing first");
+          return {
+            drawing: drawings!.file(r.page, current.id),
+            drawingId: current.id,
+            panels: L.panels.map((x) => ({
+              id: x.id,
+              poly: x.poly as [number, number][],
+            })),
+            sheet: { w: L.geometry.sheet.w, h: L.geometry.sheet.h },
+          };
+        };
+        const profile = findProfile(
+          s.project.defaults.materials,
+          s.settings.profiles,
+        );
+        if (r.type === "toneOverlay")
+          return { ...s, preview: await tones.preview(r.page, inputs()) };
+        if (r.type === "toneFind") {
+          if (!current) return { ...s, error: "invalid" };
+          await tones.find(r.page, inputs(), r.gap, r.lpi, r.angle);
+        } else if (r.type === "toneAssign") {
+          const t = await tones.load(r.page);
+          if (!t) return { ...s, error: "invalid" };
+          await tones.save({
+            ...t,
+            assign: r.assign,
+            lpi: r.lpi,
+            angle: r.angle,
+          });
+        } else if (r.type === "toneSuggest") {
+          if (runner.pending.size >= 20) return { ...s, error: "busy" };
+          await tones.suggest(
+            r.page,
+            inputs(),
+            palette(profile?.tones ?? []),
+            profile ? profile.name + " (" + profile.shading + ")" : "",
+            s.project.bible.style,
+            s.project.direction,
+            runner,
+            s.settings.claude,
+          );
+        } else if (r.type === "toneExport") {
+          const t = await tones.load(r.page);
+          if (!t || !current) return { ...s, error: "invalid" };
+          const name = "page-" + pages.number(pg) + "-toned";
+          if (r.kind === "psd")
+            s.exported = await pages.write(
+              name + "-" + r.dpi + "dpi",
+              await tones.psd(t, inputs(), r.dpi),
+              ".psd",
+            );
+          else if (r.kind === "print") {
+            const png = await tones.print(t, inputs(), r.dpi);
+            await pages.write(name + "-" + r.dpi + "dpi", png, ".png");
+            const paper = findPaper(pg.paper, s.project.papers);
+            const target = findPaper(
+              s.settings.printer.paper,
+              s.project.papers,
+            );
+            const mode =
+              r.mode === "fit"
+                ? {
+                    kind: "fit" as const,
+                    target,
+                    margin: s.settings.printer.margin,
+                    correction: s.settings.correction,
+                  }
+                : r.mode === "tiled"
+                  ? {
+                      kind: "tiled" as const,
+                      target,
+                      margin: s.settings.printer.margin,
+                      correction: s.settings.correction,
+                    }
+                  : {
+                      kind: "true" as const,
+                      correction: s.settings.correction,
+                    };
+            s.exported = await pages.write(
+              name + "-" + r.mode,
+              await printSheetImage(png, paper, mode, pg.title),
+              ".pdf",
+            );
+          } else {
+            if (runner.pending.size >= 20) return { ...s, error: "busy" };
+            const page = r.page;
+            await tones.clip(
+              page,
+              t,
+              inputs(),
+              runner,
+              async (bytes) => {
+                const path = await pages!.write(name, bytes, ".clip");
+                const now = await tones!.load(page);
+                if (now) await tones!.save({ ...now, lastClip: path });
+                return path;
+              },
+              r.dpi,
+            );
+          }
+        }
+        s.tone = await tones.load(r.page);
         return s;
       }
       if (r.type === "characterSheet" || r.type === "sheetPreview") {
@@ -998,7 +1120,7 @@ export function service(
           return { ...s, error: "invalid" };
         if (
           previous?.label &&
-          /^(editor|pitch|scan|scaffold|route|plotreview|namereview|pagereview)\|/.test(
+          /^(editor|pitch|scan|scaffold|route|plotreview|namereview|pagereview|tone|clip)\|/.test(
             previous.label,
           ) &&
           s.folder
@@ -1098,6 +1220,8 @@ export function service(
           editor = undefined;
           characters = undefined;
           drawings = undefined;
+          tones = undefined;
+          delete s.tone;
           delete s.drawing;
           delete s.stages;
           delete s.scenes;
@@ -1167,6 +1291,7 @@ export function service(
         editor = new Editor(join(folder, "editor"));
         characters = new Characters(join(folder, "bible", "characters"));
         drawings = new Drawings(join(folder, "pages"));
+        tones = new Tones(join(folder, "pages"));
         stages = new Stages(join(folder, "pages"));
         delete s.stages;
         s.pages = sheets.all;

@@ -17,6 +17,7 @@ import {
 import { StagePanel, RealSize, useStageImages, currentOf } from "./StagePanel";
 import { Workflows } from "./Workflows";
 import { DrawingPanel, useDrawingPreview } from "./DrawingPanel";
+import { TonePanel } from "./TonePanel";
 import { Templates } from "./Templates";
 import {
   stageNames,
@@ -1028,6 +1029,7 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
           <small>{t("drawAllHint")}</small>
         </fieldset>
         <DrawingPanel api={api} s={s} call={call} busy={busy} page={saved.id} />
+        <TonePanel api={api} s={s} call={call} busy={busy} page={saved.id} />
         <fieldset className="toolGroup">
           <legend>{t("printTitle")}</legend>
           <label>

@@ -225,6 +225,36 @@ try {
   );
   assert.equal(prov.finalArt.kind, "hand-drawn");
   assert.ok(prov.aiReference.length >= 3);
+  // M11: screentone on the author's drawing
+  await click("Find regions");
+  await page.locator("img.toneOverlay").waitFor();
+  await page.locator(".tonePanel summary").click();
+  await page.locator(".regionList button").first().click();
+  await page.getByLabel("Tone", { exact: true }).selectOption("30");
+  await click("Save tones");
+  await page
+    .locator(".tonePanel")
+    .getByRole("button", { name: "Saved", exact: true })
+    .waitFor();
+  await click("Layered PSD with tone layers");
+  await page.locator(".exported code").filter({ hasText: "toned" }).waitFor();
+  const tonePsd = readPsd(
+    await readFile(await page.locator(".exported code").innerText()),
+    {
+      skipLayerImageData: true,
+      skipCompositeImageData: true,
+      skipThumbnail: true,
+    },
+  );
+  assert.ok(
+    tonePsd.children.some((l) => /^Tone 30% 60lpi/.test(l.name)),
+    tonePsd.children.map((l) => l.name).join(" | "),
+  );
+  await click("Print toned page (PDF)");
+  await page
+    .locator(".exported code")
+    .filter({ hasText: /toned-fit\.pdf|toned-fit-/ })
+    .waitFor();
   // the ink prompt followed the toolset
   const jobs = join(home, "未来 Test.mrai", "jobs");
   const prompts = await Promise.all(

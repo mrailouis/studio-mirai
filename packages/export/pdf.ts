@@ -798,3 +798,42 @@ export function orderOfWork(p: Profile | null) {
     steps.push("step_white");
   return steps;
 }
+/** A whole-sheet image (the author's toned page) printed at true size, fitted or tiled, with guides. */
+export async function printSheetImage(
+  png: Uint8Array,
+  paper: Paper,
+  mode: PrintMode,
+  title = "",
+) {
+  const { doc, entries, label } = await document(paper.sheet, mode, 1);
+  const img = await doc.embedPng(png);
+  for (const e of entries) {
+    const d = e.d;
+    if (e.tile) clipTile(e);
+    const lo = d.map([0, paper.sheet.h]),
+      hi = d.map([paper.sheet.w, 0]);
+    d.page.drawImage(img, {
+      x: lo.x,
+      y: lo.y,
+      width: hi.x - lo.x,
+      height: hi.y - lo.y,
+    });
+    const g = sheetGuides(d, paper, 0);
+    const left = g.trim ? g.trim.x : g.frame.x;
+    text(
+      d,
+      "STUDIO MIRAI  |  " +
+        paper.name +
+        "  |  " +
+        label +
+        (title ? "  |  " + title : ""),
+      [left, paper.sheet.h - 3],
+      2.4,
+    );
+    if (e.tile) {
+      d.page.pushOperators(popGraphicsState());
+      tileMarks(e, label);
+    }
+  }
+  return doc.save();
+}

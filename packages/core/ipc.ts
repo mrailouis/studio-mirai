@@ -7,6 +7,7 @@ import { profile } from "./materials.ts";
 import { templateIds } from "./templates.ts";
 import { chapter } from "./plan.ts";
 import { storedReview } from "./review.ts";
+import { toneState } from "./tone.ts";
 // mirrors packages/jobs/drawings.ts (kept here so the renderer doesn't import node code)
 const cleanupOptions = z.object({
   dropBlue: z.boolean(),
@@ -183,6 +184,31 @@ export const request = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("provenanceExport"), page: z.uuid() }),
   z.object({
+    type: z.enum(["toneLoad", "toneOverlay", "toneSuggest"]),
+    page: z.uuid(),
+  }),
+  z.object({
+    type: z.literal("toneFind"),
+    page: z.uuid(),
+    gap: z.int().min(0).max(8),
+    lpi: z.number().min(20).max(120),
+    angle: z.int().min(0).max(179),
+  }),
+  z.object({
+    type: z.literal("toneAssign"),
+    page: z.uuid(),
+    assign: toneState.shape.assign,
+    lpi: z.number().min(20).max(120),
+    angle: z.int().min(0).max(179),
+  }),
+  z.object({
+    type: z.literal("toneExport"),
+    page: z.uuid(),
+    kind: z.enum(["psd", "clip", "print"]),
+    mode: z.enum(["true", "fit", "tiled"]).default("fit"),
+    dpi: z.union([z.literal(350), z.literal(600)]).default(600),
+  }),
+  z.object({
     type: z.literal("nameReview"),
     chapter: z.uuid(),
     page: z.string().max(40),
@@ -255,6 +281,7 @@ export const state = z.object({
   pages: z.array(page).optional(),
   stages: stageStore.optional(),
   drawing: drawingStore.optional(),
+  tone: toneState.nullable().optional(),
   editor: z.object({ thread, library: z.array(reference) }).optional(),
   // per chapter page: panels in its layout and how many have each stage
   board: z

@@ -1,6 +1,6 @@
 # Studio Mirai · スタジオ未来 — Product & Technical Spec
 
-> Status: draft. M0–M10 are built. Roadmap from M7 on: editor agent (M7), settings and character scaffolding (M8), route + plot + name reviews (M9), hand-drawn round trip (M10), CSP screentone automation (M11), lettering + preflight + publishing (M12), packaging (M13). AI output is reference only; final pages are the author's own drawing.
+> Status: draft. M0–M11 are built. Roadmap from M7 on: editor agent (M7), settings and character scaffolding (M8), route + plot + name reviews (M9), hand-drawn round trip (M10), CSP screentone automation (M11), lettering + preflight + publishing (M12), packaging (M13). AI output is reference only; final pages are the author's own drawing.
 > Sister project with reusable patterns: `../character-studio/` (see its `CONTEXT.md`).
 > 未来 (*mirai*, "future") is the studio's Japanese name and seal.
 

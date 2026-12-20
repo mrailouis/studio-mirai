@@ -19,6 +19,7 @@ Electron + React + TypeScript. English and Japanese UI.
 - [x] M8 settings and cast: editor conversation, drafted world + cast with critique, character details, AI reference sheets
 - [x] M9 route research, plot and name reviews, ネームOK gate
 - [x] M10 hand-drawn round trip: scan/export import, clean-up to 600 dpi 1-bit, page reviews, provenance record
+- [x] M11 screentone on your drawing: regions, editor suggestions, native CLIP STUDIO tone layers (.clip), PSD, printed dots
 
 Full plan in [docs/spec.md](docs/spec.md).
 
@@ -61,6 +62,19 @@ actually measures to correct for printer drift.
   settings. **Review page** has the editor look at your finished page. Once your drawing is in,
   PSD exports carry it as "手描き Your drawing" and keep AI stages only as hidden reference layers,
   and **Provenance record** writes a JSON of what is yours and what was AI reference.
+
+**Screentone** (page editor, once your drawing is in): **Find regions** detects the closed areas of
+your line art inside the panels (with a gap-closing control for lines that don't quite meet).
+Click a region or let **Suggest tones** (the editor reads the numbered overlay) propose one, using
+your toolset's tone sheets. Then:
+
+- **CLIP STUDIO file (.clip)**: Studio Mirai writes a PSD, has CLIP STUDIO PAINT save it as .clip
+  (it opens for a moment; macOS, needs Accessibility permission once) and turns each tone value's
+  layer into a native, editable CSP tone layer (density from the layer, your lpi and angle).
+- **Layered PSD with tone layers**: the same layers, for Photoshop or a manual CSP round trip.
+- **Print toned page**: real dots at your lpi under your ink, 1-bit, true size / fitted / tiled.
+
+How the .clip patch works is written up in `docs/research/clip-format.md`.
 
 Some contests ban generative AI at any stage, including name and layout. Check each contest's
 rules: the provenance record documents the workflow, it doesn't make it eligible.

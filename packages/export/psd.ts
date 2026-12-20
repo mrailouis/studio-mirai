@@ -237,3 +237,96 @@ export async function buildPsd(o: PsdInput) {
   };
   return writePsdBuffer(psd, { generateThumbnail: false });
 }
+/**
+ * The author's toned page for CLIP STUDIO / Photoshop: one grey layer per tone value (density =
+ * darkness, cropped to its regions), the author's ink on top. Names follow toneLayerName so the
+ * .clip patcher can turn them into native tone layers.
+ */
+export async function buildTonePsd(o: {
+  ink: Buffer;
+  width: number;
+  height: number;
+  dpi: number;
+  tones: { name: string; percent: number; mask: Buffer }[];
+}) {
+  const { width: W, height: H } = o;
+  // white paper at the bottom so the page isn't transparent in CLIP STUDIO
+  const paper = new Uint8ClampedArray(W * H * 4).fill(255);
+  const layers: Layer[] = [{ name: "用紙 Paper", left: 0, top: 0, right: W, bottom: H, imageData: { width: W, height: H, data: paper } }];
+  for (const t of o.tones) {
+    let x0 = W,
+      y0 = H,
+      x1 = -1,
+      y1 = -1;
+    for (let y = 0; y < H; y++) {
+      const row = y * W;
+      for (let x = 0; x < W; x++)
+        if (t.mask[row + x]) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+    }
+    if (x1 < 0) continue;
+    const w = x1 - x0 + 1,
+      h = y1 - y0 + 1;
+    const grey = Math.round(255 * (1 - t.percent / 100));
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        data[i] = data[i + 1] = data[i + 2] = grey;
+        data[i + 3] = t.mask[(y0 + y) * W + x0 + x];
+      }
+    layers.push({
+      name: t.name,
+      left: x0,
+      top: y0,
+      right: x0 + w,
+      bottom: y0 + h,
+      imageData: { width: w, height: h, data },
+    });
+  }
+  const g = await sharp(o.ink, { limitInputPixels: 300e6 })
+    .resize(W, H, { fit: "fill" })
+    .greyscale()
+    .raw()
+    .toBuffer();
+  const ink = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i++) ink[i * 4 + 3] = 255 - g[i];
+  layers.push({
+    name: "手描き Your drawing",
+    left: 0,
+    top: 0,
+    right: W,
+    bottom: H,
+    imageData: { width: W, height: H, data: ink },
+  });
+  // composite: ink over white (tone shows once CLIP STUDIO renders the tone layers)
+  const comp = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i++) {
+    comp[i * 4] = comp[i * 4 + 1] = comp[i * 4 + 2] = g[i];
+    comp[i * 4 + 3] = 255;
+  }
+  const psd: Psd = {
+    width: W,
+    height: H,
+    channels: 3,
+    bitsPerChannel: 8,
+    colorMode: 3,
+    children: layers,
+    imageData: { width: W, height: H, data: comp },
+    imageResources: {
+      resolutionInfo: {
+        horizontalResolution: o.dpi,
+        horizontalResolutionUnit: "PPI",
+        widthUnit: "Centimeters",
+        verticalResolution: o.dpi,
+        verticalResolutionUnit: "PPI",
+        heightUnit: "Centimeters",
+      },
+    },
+  };
+  return writePsdBuffer(psd, { generateThumbnail: false });
+}

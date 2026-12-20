@@ -18,3 +18,6 @@ await (
   "packages/export/fonts/MPLUS1p-Regular.ttf",
   "dist/MPLUS1p-Regular.ttf",
 );
+await (
+  await import("node:fs/promises")
+).copyFile("packages/export/clip/tone-effect.b64", "dist/tone-effect.b64");
