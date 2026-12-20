@@ -1202,3 +1202,29 @@ progress {
   align-self: flex-start;
   margin-top: 4px;
 }
+/* Hand-drawn round trip (M10) */
+.drawingPanel form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.drawingPanel {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+.cleanupOptions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+}
+.drawingView {
+  width: 100%;
+  max-height: 78vh;
+  object-fit: contain;
+  background: #fff;
+}
+.report {
+  font-family: ui-monospace, Menlo, monospace;
+}

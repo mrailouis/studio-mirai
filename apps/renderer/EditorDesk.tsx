@@ -302,7 +302,13 @@ export function ReviewCard({
     <article className="pitch review">
       <div className="line">
         <strong>
-          {t(r.kind === "plot" ? "plotReview" : "nameReviewTitle")}
+          {t(
+            r.kind === "plot"
+              ? "plotReview"
+              : r.kind === "page"
+                ? "pageReviewTitle"
+                : "nameReviewTitle",
+          )}
         </strong>
         <span
           className={

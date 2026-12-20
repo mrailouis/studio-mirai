@@ -17,6 +17,8 @@ Electron + React + TypeScript. English and Japanese UI.
 - [x] M6 story planning: bible, cast, poses, Claude chapter planner, name thumbnails, board
 - [x] M7 editor agent: concept chat with live market search, 企画書 with scores and ranked risks, reference library
 - [x] M8 settings and cast: editor conversation, drafted world + cast with critique, character details, AI reference sheets
+- [x] M9 route research, plot and name reviews, ネームOK gate
+- [x] M10 hand-drawn round trip: scan/export import, clean-up to 600 dpi 1-bit, page reviews, provenance record
 
 Full plan in [docs/spec.md](docs/spec.md).
 
@@ -44,6 +46,24 @@ Most home printers can't take B4, so the main print button scales the page onto 
 paper (A4 by default, Letter or Legal in settings) and writes the scale on the sheet. True size is
 there for when you can print B4. Print the calibration sheet once and enter what the 100 mm ruler
 actually measures to correct for printer drift.
+
+## Route, reviews and your own pages
+
+- **Route** researches real contests, newcomer awards and web magazines (page rules, deadlines,
+  requirements, official links; anything unconfirmed is flagged) and you aim for one. The chapter
+  planner then defaults to its page count.
+- **Review plot** and **Review name** are editor reviews with scores, ranked issues pinned to pages
+  and panels, and a verdict. For a name sketch, Claude reads the image itself.
+- **ネームOK**: pages laid out from a chapter can't be drawn until you approve their name.
+- **Your drawing** (page editor): import a scan of your paper page or an export from Clip Studio /
+  Photoshop. It's cleaned locally: non-photo blue dropped, deskewed, lined up with the panel
+  borders, thresholded to 600 dpi 1-bit. The original is kept, so you can re-clean with other
+  settings. **Review page** has the editor look at your finished page. Once your drawing is in,
+  PSD exports carry it as "手描き Your drawing" and keep AI stages only as hidden reference layers,
+  and **Provenance record** writes a JSON of what is yours and what was AI reference.
+
+Some contests ban generative AI at any stage, including name and layout. Check each contest's
+rules: the provenance record documents the workflow, it doesn't make it eligible.
 
 ## Toolsets and stages
 

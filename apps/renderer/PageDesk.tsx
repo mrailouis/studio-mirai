@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { StagePanel, RealSize, useStageImages, currentOf } from "./StagePanel";
 import { Workflows } from "./Workflows";
+import { DrawingPanel, useDrawingPreview } from "./DrawingPanel";
 import { Templates } from "./Templates";
 import {
   stageNames,
@@ -496,7 +497,7 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
       null,
     ),
     [images, store] = useState<Record<string, string>>({});
-  const [view, setView] = useState<"layout" | StageName>("layout"),
+  const [view, setView] = useState<"layout" | "drawing" | StageName>("layout"),
     [real, showReal] = useState(false),
     [printStage, setPrintStage] = useState<PrintStage>("frames"),
     [batch, setBatch] = useState<StageName>("blue"),
@@ -521,7 +522,14 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const L = layout(draft, direction, papers);
   const layerIds = L.panels.map((x) =>
-    view === "layout" ? null : currentOf(stageStore, x.id, view)?.id,
+    view === "layout" || view === "drawing"
+      ? null
+      : currentOf(stageStore, x.id, view)?.id,
+  );
+  const drawingUrl = useDrawingPreview(
+    api,
+    saved.id,
+    s.drawing?.page === saved.id ? s.drawing.current : null,
   );
   const stageImg = useStageImages(api, saved.id, layerIds);
   const layers = Object.fromEntries(
@@ -586,75 +594,85 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
     <div className="sceneEditor">
       <div className="sceneCanvas">
         <div className="pageStage">
-          <Sheet
-            p={draft}
-            direction={direction}
-            papers={papers}
-            selected={sel?.kind === "panel" ? sel.id : undefined}
-            pick={(id) => select({ kind: "panel", id })}
-            images={images}
-            layers={layers}
-          >
-            {L.handles.map((h) => (
-              <line
-                key={h.id}
-                className={"gutter" + (sel?.id === h.id ? " on" : "")}
-                x1={h.line[0][0]}
-                y1={h.line[0][1]}
-                x2={h.line[1][0]}
-                y2={h.line[1][1]}
-                role="slider"
-                aria-label={t("gutterHandle")}
-                aria-valuenow={Math.round(
-                  ratioAt(h, [
-                    (h.line[0][0] + h.line[1][0]) / 2,
-                    (h.line[0][1] + h.line[1][1]) / 2,
-                  ]) * 100,
-                )}
-                tabIndex={0}
-                onPointerDown={(e) => {
-                  (e.currentTarget as Element).setPointerCapture(e.pointerId);
-                  select({ kind: "split", id: h.id });
-                }}
-                onPointerMove={(e) => {
-                  if (
-                    !(e.currentTarget as Element).hasPointerCapture(e.pointerId)
-                  )
-                    return;
-                  const ratio = ratioAt(h, svgPoint(e));
-                  write((d) => ({
-                    ...d,
-                    root: editSplit(d.root, h.id, { ratio }),
-                  }));
-                }}
-                onKeyDown={(e) => {
-                  const step = {
-                    ArrowUp: -0.01,
-                    ArrowLeft: -0.01,
-                    ArrowDown: 0.01,
-                    ArrowRight: 0.01,
-                  }[e.key];
-                  if (!step) return;
-                  e.preventDefault();
-                  select({ kind: "split", id: h.id });
-                  write((d) => {
-                    const find = (n: Page["root"]): number | undefined =>
-                      n.kind === "split"
-                        ? n.id === h.id
-                          ? n.ratio
-                          : (find(n.a) ?? find(n.b))
-                        : undefined;
-                    return {
+          {view === "drawing" && drawingUrl ? (
+            <img
+              className="drawingView"
+              src={drawingUrl}
+              alt={t("yourDrawing")}
+            />
+          ) : (
+            <Sheet
+              p={draft}
+              direction={direction}
+              papers={papers}
+              selected={sel?.kind === "panel" ? sel.id : undefined}
+              pick={(id) => select({ kind: "panel", id })}
+              images={images}
+              layers={layers}
+            >
+              {L.handles.map((h) => (
+                <line
+                  key={h.id}
+                  className={"gutter" + (sel?.id === h.id ? " on" : "")}
+                  x1={h.line[0][0]}
+                  y1={h.line[0][1]}
+                  x2={h.line[1][0]}
+                  y2={h.line[1][1]}
+                  role="slider"
+                  aria-label={t("gutterHandle")}
+                  aria-valuenow={Math.round(
+                    ratioAt(h, [
+                      (h.line[0][0] + h.line[1][0]) / 2,
+                      (h.line[0][1] + h.line[1][1]) / 2,
+                    ]) * 100,
+                  )}
+                  tabIndex={0}
+                  onPointerDown={(e) => {
+                    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+                    select({ kind: "split", id: h.id });
+                  }}
+                  onPointerMove={(e) => {
+                    if (
+                      !(e.currentTarget as Element).hasPointerCapture(
+                        e.pointerId,
+                      )
+                    )
+                      return;
+                    const ratio = ratioAt(h, svgPoint(e));
+                    write((d) => ({
                       ...d,
-                      root: editSplit(d.root, h.id, {
-                        ratio: (find(d.root) ?? 0.5) + step,
-                      }),
-                    };
-                  });
-                }}
-              />
-            ))}
-          </Sheet>
+                      root: editSplit(d.root, h.id, { ratio }),
+                    }));
+                  }}
+                  onKeyDown={(e) => {
+                    const step = {
+                      ArrowUp: -0.01,
+                      ArrowLeft: -0.01,
+                      ArrowDown: 0.01,
+                      ArrowRight: 0.01,
+                    }[e.key];
+                    if (!step) return;
+                    e.preventDefault();
+                    select({ kind: "split", id: h.id });
+                    write((d) => {
+                      const find = (n: Page["root"]): number | undefined =>
+                        n.kind === "split"
+                          ? n.id === h.id
+                            ? n.ratio
+                            : (find(n.a) ?? find(n.b))
+                          : undefined;
+                      return {
+                        ...d,
+                        root: editSplit(d.root, h.id, {
+                          ratio: (find(d.root) ?? 0.5) + step,
+                        }),
+                      };
+                    });
+                  }}
+                />
+              ))}
+            </Sheet>
+          )}
         </div>
         <div className="sceneBar">
           <label>
@@ -664,6 +682,7 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
               onChange={(e) => setView(e.target.value as typeof view)}
             >
               <option value="layout">{t("view_layout")}</option>
+              <option value="drawing">{t("yourDrawing")}</option>
               {stageNames.map((n) => (
                 <option key={n} value={n}>
                   {t("stage_" + n)}
@@ -1008,6 +1027,7 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
           </button>
           <small>{t("drawAllHint")}</small>
         </fieldset>
+        <DrawingPanel api={api} s={s} call={call} busy={busy} page={saved.id} />
         <fieldset className="toolGroup">
           <legend>{t("printTitle")}</legend>
           <label>

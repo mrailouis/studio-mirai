@@ -12,12 +12,15 @@ export type PsdInput = {
   dpi: number;
   // panel id → stage image bytes
   stages: Partial<Record<StageName, Record<string, Buffer>>>;
+  // the author's own cleaned drawing of the whole sheet (1-bit PNG); AI stages become hidden reference
+  drawing?: Buffer;
 };
 const names: Record<string, string> = {
   paper: "用紙 Paper",
   blue: "青線 Blue lines",
   graphite: "下描き Pencils",
   ink: "ペン入れ Ink",
+  drawing: "手描き Your drawing",
   tone: "トーン Tone",
   frames: "枠線 Panel borders",
   guides: "ガイド Guides (non-photo blue)",
@@ -148,8 +151,26 @@ export async function buildPsd(o: PsdInput) {
     const imgs = o.stages[s];
     if (!imgs || !Object.keys(imgs).length) continue;
     const data = await stageLayer(W, H, k, panels, imgs, tint);
-    stageData.push(data);
-    layers.push(asLayer(names[s], W, H, data));
+    if (o.drawing)
+      layers.push(
+        asLayer(names[s] + " · AI参考 AI reference", W, H, data, true),
+      );
+    else {
+      stageData.push(data);
+      layers.push(asLayer(names[s], W, H, data));
+    }
+  }
+  if (o.drawing) {
+    // black ink on transparency, from the 1-bit page
+    const g = await sharp(o.drawing, { limitInputPixels: 300e6 })
+      .resize(W, H, { fit: "fill" })
+      .greyscale()
+      .raw()
+      .toBuffer();
+    const rgba = Buffer.alloc(W * H * 4);
+    for (let i = 0; i < W * H; i++) rgba[i * 4 + 3] = 255 - g[i];
+    stageData.push(rgba);
+    layers.push(asLayer(names.drawing, W, H, rgba));
   }
   // empty layer for digital tone later
   layers.push({ name: names.tone, top: 0, left: 0, bottom: 0, right: 0 });

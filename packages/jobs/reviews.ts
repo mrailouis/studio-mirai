@@ -7,6 +7,7 @@ import {
   nameReviewPrompt,
   type StoredReview,
 } from "../core/review.ts";
+import { pageReviewPrompt } from "../core/review.ts";
 import type { Chapter, ChapterPage } from "../core/plan.ts";
 import type { Runner, Task } from "./runner.ts";
 import { runClaude } from "./claude.ts";
@@ -102,6 +103,54 @@ export async function reviewName(
         id: crypto.randomUUID(),
         kind: "name",
         target: cp.id,
+        at: new Date().toISOString(),
+        cost: r.cost,
+      });
+    },
+  });
+}
+
+/** Review the author's own cleaned page; Claude reads a downscaled copy. */
+export async function reviewPage(
+  page: string,
+  image: string,
+  plan: unknown,
+  direction: "rtl" | "ltr",
+  toolset: string,
+  runner: Runner,
+  bin: string,
+  apply: (r: StoredReview) => Promise<void>,
+  ask: Ask = runClaude,
+) {
+  await runner.enqueue({
+    kind: "chat",
+    page,
+    label: "pagereview|" + page,
+    expect: "out/result.json",
+    request: { type: "pageReview", page },
+    run: async (task: Task) => {
+      const sharp = (await import("sharp")).default;
+      await sharp(image, { limitInputPixels: 300e6 })
+        .resize({ width: 1600, withoutEnlargement: true })
+        .png()
+        .toFile(join(task.dir, "page.png"));
+      const r = await ask({
+        task,
+        override: bin,
+        prompt: pageReviewPrompt({ plan, direction, toolset }),
+        schema: reviewJsonSchema(),
+        tools: ["Read"],
+      });
+      const v = review.parse(r.structured);
+      await writeFile(
+        join(task.dir, "out", "result.json"),
+        JSON.stringify(v, null, 2),
+      );
+      await apply({
+        ...v,
+        id: crypto.randomUUID(),
+        kind: "page",
+        target: page,
         at: new Date().toISOString(),
         cost: r.cost,
       });

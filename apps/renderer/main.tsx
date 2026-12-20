@@ -410,7 +410,7 @@ function App() {
                         <strong>
                           {j.label?.startsWith("sheet|")
                             ? t("jobSheet")
-                            : /^(editor|pitch|scan|scaffold|route|plotreview|namereview)\|/.test(
+                            : /^(editor|pitch|scan|scaffold|route|plotreview|namereview|pagereview)\|/.test(
                                   j.label ?? "",
                                 )
                               ? t("jobEditor")

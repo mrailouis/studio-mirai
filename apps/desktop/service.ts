@@ -31,7 +31,13 @@ import {
   mergeCast,
 } from "../../packages/core/scaffold.ts";
 import { Characters } from "../../packages/jobs/characters.ts";
-import { reviewPlot, reviewName } from "../../packages/jobs/reviews.ts";
+import {
+  reviewPlot,
+  reviewName,
+  reviewPage,
+} from "../../packages/jobs/reviews.ts";
+import { Drawings } from "../../packages/jobs/drawings.ts";
+import { framesImage } from "../../packages/jobs/planning.ts";
 import { routePlan, type StoredReview } from "../../packages/core/review.ts";
 import {
   templateForCount,
@@ -70,7 +76,8 @@ export function service(
     stages: Stages | undefined,
     planning: Planning | undefined,
     editor: Editor | undefined,
-    characters: Characters | undefined;
+    characters: Characters | undefined,
+    drawings: Drawings | undefined;
   let runner: Runner | undefined,
     original = "",
     loaded = false;
@@ -341,6 +348,136 @@ export function service(
             library: await editor.library(),
           },
         };
+      }
+      if (
+        r.type === "drawingLoad" ||
+        r.type === "drawingImport" ||
+        r.type === "drawingClean" ||
+        r.type === "drawingUse" ||
+        r.type === "drawingPreview" ||
+        r.type === "pageReview" ||
+        r.type === "provenanceExport"
+      ) {
+        if (!s.project || !drawings || !pages || !runner)
+          return { ...s, error: "invalid" };
+        const pg = pages.get(r.page);
+        const L = layout(pg, s.project.direction, s.project.papers);
+        const sheet = { w: L.geometry.sheet.w, h: L.geometry.sheet.h };
+        const frames = () =>
+          framesImage(pg, s.project!.direction, s.project!.papers, {
+            w: 1200,
+            h: Math.round((1200 * sheet.h) / sheet.w),
+          });
+        if (r.type === "drawingPreview")
+          return { ...s, preview: await drawings.preview(r.page, r.version) };
+        if (r.type === "drawingImport") {
+          const bytes = Buffer.from(
+            r.data.slice(r.data.indexOf(",") + 1),
+            "base64",
+          );
+          await drawings.import(
+            r.page,
+            bytes,
+            r.fileName,
+            r.source,
+            r.options,
+            await frames(),
+            sheet,
+          );
+        } else if (r.type === "drawingClean") {
+          const v = (await drawings.load(r.page)).versions.find(
+            (x) => x.id === r.version,
+          );
+          if (!v) return { ...s, error: "invalid" };
+          await drawings.clean(
+            r.page,
+            v.original,
+            v.fileName,
+            v.source,
+            r.options,
+            await frames(),
+            sheet,
+          );
+        } else if (r.type === "drawingUse") {
+          const d = await drawings.load(r.page);
+          if (!d.versions.some((x) => x.id === r.version))
+            return { ...s, error: "invalid" };
+          await drawings.save({ ...d, current: r.version });
+        } else if (r.type === "pageReview") {
+          const v = await drawings.current(r.page);
+          if (!v) return { ...s, error: "invalid" };
+          const owner = s.project.series.chapters
+            .flatMap((c) => c.pages)
+            .find((cp) => cp.layout === r.page);
+          const profile = findProfile(
+            s.project.defaults.materials,
+            s.settings.profiles,
+          );
+          await reviewPage(
+            r.page,
+            drawings.file(r.page, v.id),
+            owner ? { purpose: owner.purpose, panels: owner.panels } : null,
+            s.project.direction,
+            profile ? profile.name + " (" + profile.shading + ")" : "",
+            runner,
+            s.settings.claude,
+            async (rv) => {
+              const d = await drawings!.load(r.page);
+              await drawings!.save({
+                ...d,
+                reviews: [...d.reviews, rv].slice(-200),
+              });
+            },
+          );
+        } else if (r.type === "provenanceExport") {
+          const d = await drawings.load(r.page);
+          const st = stages ? await stages.load(r.page) : null;
+          const current = d.versions.find((x) => x.id === d.current) ?? null;
+          const record = {
+            app: "Studio Mirai",
+            page: { id: pg.id, title: pg.title, paper: pg.paper },
+            generated: new Date().toISOString(),
+            rule: "AI-generated images (scene composites, blue lines, pencils, ink guides, name sketches, reference sheets) are reference only and are not part of the final art. The final art is the author's own drawing below; screentone and lettering added later are mechanical fills and typeset text.",
+            finalArt: current
+              ? {
+                  kind: "hand-drawn",
+                  source: current.source,
+                  fileName: current.fileName,
+                  imported: current.imported,
+                  original: current.original,
+                  cleanup: current.options,
+                  report: current.report,
+                }
+              : null,
+            aiReference: st
+              ? Object.entries(st.panels).flatMap(([panel, t]) =>
+                  (["blue", "graphite", "ink"] as const).flatMap((k) =>
+                    t[k].versions.map((v) => ({
+                      panel,
+                      stage: k,
+                      version: v.id,
+                      job: v.job,
+                      derived: v.derived,
+                      created: v.created,
+                    })),
+                  ),
+                )
+              : [],
+            history: d.versions.map((v) => ({
+              id: v.id,
+              imported: v.imported,
+              source: v.source,
+              original: v.original,
+            })),
+          };
+          s.exported = await pages.write(
+            "page-" + pages.number(pg) + "-provenance",
+            new TextEncoder().encode(JSON.stringify(record, null, 2)),
+            ".json",
+          );
+        }
+        s.drawing = await drawings.load(r.page);
+        return s;
       }
       if (r.type === "characterSheet" || r.type === "sheetPreview") {
         if (!s.project || !characters || !runner)
@@ -725,6 +862,10 @@ export function service(
                 papers,
                 dpi: r.dpi,
                 stages: imgs,
+                drawing: await (async () => {
+                  const v = drawings ? await drawings.current(pg.id) : null;
+                  return v ? readFile(drawings!.file(pg.id, v.id)) : undefined;
+                })(),
               }),
               ".psd",
             );
@@ -857,7 +998,7 @@ export function service(
           return { ...s, error: "invalid" };
         if (
           previous?.label &&
-          /^(editor|pitch|scan|scaffold|route|plotreview|namereview)\|/.test(
+          /^(editor|pitch|scan|scaffold|route|plotreview|namereview|pagereview)\|/.test(
             previous.label,
           ) &&
           s.folder
@@ -956,6 +1097,8 @@ export function service(
           planning = undefined;
           editor = undefined;
           characters = undefined;
+          drawings = undefined;
+          delete s.drawing;
           delete s.stages;
           delete s.scenes;
           delete s.pages;
@@ -1023,6 +1166,7 @@ export function service(
         planning = new Planning(folder);
         editor = new Editor(join(folder, "editor"));
         characters = new Characters(join(folder, "bible", "characters"));
+        drawings = new Drawings(join(folder, "pages"));
         stages = new Stages(join(folder, "pages"));
         delete s.stages;
         s.pages = sheets.all;

@@ -189,6 +189,42 @@ try {
     ],
   );
   assert.equal(psd.imageResources.resolutionInfo.horizontalResolution, 300);
+  // M10: import the author's own drawing; the PSD then keeps AI stages only as hidden reference
+  await page.locator(".drawingPanel input[name=file]").setInputFiles(art);
+  await click("Import and clean");
+  await page.locator(".drawingPanel .report").waitFor();
+  await page.getByLabel("Show on page").selectOption("drawing");
+  await page.locator("img.drawingView").waitFor();
+  await page.getByLabel("PSD resolution").selectOption("300");
+  await click("Layered PSD (Clip Studio / Photoshop)");
+  await page.locator(".exported code").filter({ hasText: ".psd" }).waitFor();
+  await page.waitForTimeout(300);
+  const psd2 = readPsd(
+    await readFile(await page.locator(".exported code").innerText()),
+    {
+      skipLayerImageData: true,
+      skipCompositeImageData: true,
+      skipThumbnail: true,
+    },
+  );
+  const names2 = psd2.children.map((l) => l.name);
+  assert.ok(names2.includes("手描き Your drawing"), names2.join(" | "));
+  assert.ok(
+    psd2.children
+      .filter((l) => /AI reference/.test(l.name))
+      .every((l) => l.hidden),
+  );
+  assert.ok(psd2.children.some((l) => /AI reference/.test(l.name)));
+  await click("Provenance record (JSON)");
+  await page
+    .locator(".exported code")
+    .filter({ hasText: "provenance" })
+    .waitFor();
+  const prov = JSON.parse(
+    await readFile(await page.locator(".exported code").innerText(), "utf8"),
+  );
+  assert.equal(prov.finalArt.kind, "hand-drawn");
+  assert.ok(prov.aiReference.length >= 3);
   // the ink prompt followed the toolset
   const jobs = join(home, "未来 Test.mrai", "jobs");
   const prompts = await Promise.all(

@@ -21,7 +21,7 @@ export const review = z.object({
 export type Review = z.infer<typeof review>;
 export const storedReview = review.extend({
   id: z.uuid(),
-  kind: z.enum(["plot", "name"]),
+  kind: z.enum(["plot", "name", "page"]),
   // chapter page id for a name review
   target: z.string().max(60).nullable(),
   at: z.string(),
@@ -68,6 +68,29 @@ export function nameReviewPrompt(o: {
     "Planned page: " + JSON.stringify(o.page),
     "Return only the structured result.",
   ].join("\n");
+}
+export function pageReviewPrompt(o: {
+  plan: unknown;
+  direction: "rtl" | "ltr";
+  toolset: string;
+}) {
+  return [
+    "You are a senior manga editor (担当編集) reviewing a finished, hand-drawn manga page before submission.",
+    rules,
+    "Read the image file page.png in the current folder: it is the author's own inked page, cleaned to black and white.",
+    "Reading direction: " +
+      (o.direction === "rtl"
+        ? "right to left, top to bottom (Japanese)"
+        : "left to right, top to bottom") +
+      ".",
+    "Score 1-10 on: linework (confidence, weight, consistency), storytelling (does each panel read), blacks (ベタ balance and value structure), backgrounds (enough, consistent perspective), finish (stray marks, unfinished areas, anything a contest judge would mark down).",
+    "Issues: point to the panel. Compare against the plan where it helps.",
+    o.toolset ? "The author's tools: " + o.toolset : "",
+    o.plan ? "The plan for this page: " + JSON.stringify(o.plan) : "",
+    "Return only the structured result.",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 // ---------- route ----------
 export const target = z.object({

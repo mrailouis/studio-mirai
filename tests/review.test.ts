@@ -12,7 +12,7 @@ import {
   plannedPages,
   type Review,
 } from "../packages/core/review";
-import { reviewPlot, reviewName } from "../packages/jobs/reviews";
+import { reviewPlot, reviewName, reviewPage } from "../packages/jobs/reviews";
 import { Runner } from "../packages/jobs/runner";
 import { chapterFrom, chapter } from "../packages/core/plan";
 import { service } from "../apps/desktop/service";
@@ -137,6 +137,32 @@ test("review jobs: plot without tools, name reads only its image", async () => {
     "name",
   ]);
   expect(chapter.safeParse({ ...c, reviews: stored }).success).toBe(true);
+  // a finished page: Claude reads a downscaled page.png
+  const big = join(root, "page.png");
+  await sharp({
+    create: { width: 3000, height: 4200, channels: 3, background: "#fff" },
+  })
+    .png()
+    .toFile(big);
+  await reviewPage(
+    crypto.randomUUID(),
+    big,
+    { purpose: "x" },
+    "rtl",
+    "Fineliner starter (hatching)",
+    runner,
+    "",
+    async (r) => void stored.push(r),
+    ask,
+  );
+  await runner.tail;
+  expect(seen[2].tools).toEqual(["Read"]);
+  expect(seen[2].prompt).toMatch(/page\.png/);
+  expect(seen[2].prompt).toMatch(/Fineliner starter/);
+  expect((await sharp(join(seen[2].dir, "page.png")).metadata()).width).toBe(
+    1600,
+  );
+  expect((stored[2] as { kind?: string }).kind).toBe("page");
 });
 test("ネームOK gate: chapter pages can't be drawn until the name is approved", async () => {
   const home = await mkdtemp(join(tmpdir(), "gate "));
@@ -188,4 +214,10 @@ test("ネームOK gate: chapter pages can't be drawn until the name is approved"
   ).toBeUndefined();
   // approved: the request now gets past the gate (it then fails for want of a codex binary, not the gate)
   expect((await call(req)).error).not.toBe("nameGate");
+  // let the queued stage job finish (it fails for want of a codex binary) before cleanup
+  for (let i = 0; i < 100; i++) {
+    const st = await call({ type: "load" });
+    if (!st.jobs.some((j) => ["queued", "running"].includes(j.status))) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
 });

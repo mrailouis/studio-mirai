@@ -6,6 +6,30 @@ import { paper } from "./paper.ts";
 import { profile } from "./materials.ts";
 import { templateIds } from "./templates.ts";
 import { chapter } from "./plan.ts";
+import { storedReview } from "./review.ts";
+// mirrors packages/jobs/drawings.ts (kept here so the renderer doesn't import node code)
+const cleanupOptions = z.object({
+  dropBlue: z.boolean(),
+  threshold: z.int().min(1).max(254),
+  despeckle: z.boolean(),
+  deskew: z.boolean(),
+});
+const drawingStore = z.object({
+  page: z.uuid(),
+  current: z.uuid().nullable(),
+  versions: z.array(
+    z.looseObject({
+      id: z.uuid(),
+      imported: z.string(),
+      source: z.string(),
+      fileName: z.string(),
+      original: z.string(),
+      options: cleanupOptions,
+      report: z.looseObject({}),
+    }),
+  ),
+  reviews: z.array(storedReview).default([]),
+});
 import { thread, reference } from "./editor.ts";
 const threadId = z.string().regex(/^[a-z0-9-]{1,40}$/);
 import { stageRequest, stageStore, stageNames, printStages } from "./stages.ts";
@@ -134,6 +158,30 @@ export const request = z.discriminatedUnion("type", [
     index: z.int().min(0).max(20),
   }),
   z.object({ type: z.literal("chapterReview"), chapter: z.uuid() }),
+  z.object({ type: z.enum(["drawingLoad", "pageReview"]), page: z.uuid() }),
+  z.object({
+    type: z.literal("drawingImport"),
+    page: z.uuid(),
+    data: z
+      .string()
+      .max(110_000_000)
+      .regex(/^data:image\/(png|jpeg|tiff|webp);base64,/),
+    fileName: z.string().max(200),
+    source: z.enum(["scan", "digital"]),
+    options: cleanupOptions,
+  }),
+  z.object({
+    type: z.literal("drawingClean"),
+    page: z.uuid(),
+    version: z.uuid(),
+    options: cleanupOptions,
+  }),
+  z.object({
+    type: z.enum(["drawingUse", "drawingPreview"]),
+    page: z.uuid(),
+    version: z.uuid(),
+  }),
+  z.object({ type: z.literal("provenanceExport"), page: z.uuid() }),
   z.object({
     type: z.literal("nameReview"),
     chapter: z.uuid(),
@@ -206,6 +254,7 @@ export const state = z.object({
   scenes: z.array(scene).optional(),
   pages: z.array(page).optional(),
   stages: stageStore.optional(),
+  drawing: drawingStore.optional(),
   editor: z.object({ thread, library: z.array(reference) }).optional(),
   // per chapter page: panels in its layout and how many have each stage
   board: z
