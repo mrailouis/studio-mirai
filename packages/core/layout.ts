@@ -478,6 +478,12 @@ export const templates: {
     }),
   },
   {
+    id: "diagonal-2",
+    count: 2,
+    mood: "dramatic",
+    make: () => ({ root: split("cols", panel(), panel(), 0.5, 14) }),
+  },
+  {
     id: "inset-2",
     count: 2,
     mood: "dramatic",

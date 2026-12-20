@@ -239,14 +239,20 @@ export class Planning {
           );
           refFiles.push(rel);
         }
-        const onModel = refs.length
-          ? "\nCharacter reference sheets are attached: " +
-            refs
-              .slice(0, 4)
-              .map((r, i) => "character-" + (i + 1) + ".png is " + r.name)
-              .join(", ") +
-            ". Keep every character's face, hair, build and clothing consistent with their sheet, simplified to rough storyboard level. Do not copy the sheets' poses or layout."
+        const continuity = chapter.continuity?.trim()
+          ? "\nContinuity rules for every page of this chapter: " +
+            chapter.continuity.trim()
           : "";
+        const onModel =
+          continuity +
+          (refs.length
+            ? "\nCharacter reference sheets are attached: " +
+              refs
+                .slice(0, 4)
+                .map((r, i) => "character-" + (i + 1) + ".png is " + r.name)
+                .join(", ") +
+              ". Keep every character's face, hair, build and clothing consistent with their sheet, simplified to rough storyboard level. Do not copy the sheets' poses or layout."
+            : "");
         if (over) {
           await writeFile(
             join(task.dir, "inputs", "rough.png"),

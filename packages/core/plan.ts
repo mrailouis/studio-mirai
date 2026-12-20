@@ -87,6 +87,8 @@ export const chapter = z.object({
   title: z.string().max(120),
   synopsis: z.string().max(3000),
   structure: z.enum(["kishotenketsu", "three-act", "free"]),
+  // rules every storyboard of this chapter must keep (costume, seating, time of day …)
+  continuity: z.string().max(3000).default(""),
   beats: planOutput.shape.beats,
   pages: z.array(chapterPage).max(60),
   job: z.uuid().nullable(),
