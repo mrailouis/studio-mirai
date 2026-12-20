@@ -21,6 +21,7 @@ import {
 } from "../core/scaffold.ts";
 import { routePlan, routeJsonSchema, routeRequest } from "../core/review.ts";
 import type { Runner, Task } from "./runner.ts";
+import { docBlocks } from "../core/docs.ts";
 import { runClaude } from "./claude.ts";
 type Ask = typeof runClaude;
 const WEB = ["WebSearch", "WebFetch"];
@@ -219,6 +220,8 @@ export class Editor {
     runner: Runner,
     bin: string,
     ask: Ask = runClaude,
+    // file <doc> blocks from the reply in the project's documents
+    file?: (docs: { title: string; text: string }[]) => Promise<void>,
   ) {
     const t = await this.thread(id);
     // record the author's message right away so it survives a failed turn (not twice on retry)
@@ -248,6 +251,8 @@ export class Editor {
           onText: (x) => task.stream?.(x),
         });
         await writeFile(join(task.dir, "out", "reply.md"), r.text);
+        const filed = docBlocks(r.text);
+        if (filed.docs.length && file) await file(filed.docs);
         const now = await this.thread(id);
         await this.save({
           ...now,
@@ -256,7 +261,7 @@ export class Editor {
             ...now.messages,
             {
               role: "editor",
-              text: r.text,
+              text: file ? filed.text : r.text,
               at: new Date().toISOString(),
               cost: r.cost,
             },

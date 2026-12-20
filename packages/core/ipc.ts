@@ -1,3 +1,4 @@
+import { preSteps } from "./preproduction.ts";
 import { artStyle } from "./style.ts";
 import { z } from "zod";
 import { name, project } from "./project.ts";
@@ -257,6 +258,34 @@ export const request = z.discriminatedUnion("type", [
     poses: project.shape.poses,
     art: artStyle.optional(),
   }),
+  // guided pre-production
+  z.object({ type: z.literal("preLoad") }),
+  z.object({ type: z.literal("preGo"), step: z.enum(preSteps) }),
+  z.object({
+    type: z.literal("preProceed"),
+    step: z.enum(preSteps),
+    // proceed although a required check isn't met
+    force: z.boolean().default(false),
+  }),
+  z.object({ type: z.literal("sheetsAll") }),
+  z.object({
+    type: z.literal("storyboard"),
+    chapter: z.uuid(),
+    // null: every page that still needs a blue or pencil storyboard
+    page: z.string().max(40).nullable(),
+    // redraw blue and pencil even if they exist
+    redo: z.boolean().default(false),
+  }),
+  // project documents
+  z.object({ type: z.literal("docsList") }),
+  z.object({ type: z.literal("docRead"), path: z.string().max(400) }),
+  z.object({
+    type: z.literal("noteSave"),
+    path: z.string().max(400).nullable(),
+    title: z.string().min(1).max(120),
+    text: z.string().max(200000),
+  }),
+  z.object({ type: z.literal("noteDelete"), path: z.string().max(400) }),
   z.object({ type: z.literal("paperSave"), paper }),
   z.object({ type: z.literal("paperDelete"), id: paperId }),
   z.object({ type: z.literal("testPrint") }),
@@ -321,6 +350,44 @@ export const state = z.object({
     .optional(),
   editor: z.object({ thread, library: z.array(reference) }).optional(),
   editorHistory: z.array(thread).optional(),
+  // guided pre-production checklist for the current step
+  pre: z
+    .object({
+      step: z.enum(preSteps),
+      done: z.partialRecord(z.enum(preSteps), z.string()),
+      checks: z.array(
+        z.object({
+          key: z.string(),
+          ok: z.boolean(),
+          need: z.boolean(),
+          detail: z.string().optional(),
+        }),
+      ),
+      ready: z.boolean(),
+    })
+    .optional(),
+  docs: z
+    .object({
+      folder: z.string(),
+      list: z.array(
+        z.object({
+          path: z.string(),
+          title: z.string(),
+          kind: z.enum(["generated", "note"]),
+          updated: z.string().optional(),
+        }),
+      ),
+      images: z.array(
+        z.object({
+          kind: z.enum(["sheet", "storyboard"]),
+          title: z.string(),
+          character: z.string().optional(),
+          id: z.string(),
+        }),
+      ),
+    })
+    .optional(),
+  doc: z.object({ path: z.string(), text: z.string() }).optional(),
   // per chapter page: panels in its layout and how many have each stage
   board: z
     .record(
@@ -341,7 +408,15 @@ export const state = z.object({
   jobs: z.array(job),
   providers: z.object({ codex: detection, claude: detection }).optional(),
   error: z
-    .enum(["invalid", "exists", "failure", "busy", "conflict", "nameGate"])
+    .enum([
+      "invalid",
+      "exists",
+      "failure",
+      "busy",
+      "conflict",
+      "nameGate",
+      "notReady",
+    ])
     .optional(),
 });
 export type Job = z.infer<typeof job>;

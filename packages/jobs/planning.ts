@@ -97,6 +97,29 @@ export function namePrompt(
     ),
   ].join("\n");
 }
+/** Pencil pass of a storyboard over its blue rough. */
+export function namePencilPrompt(
+  cp: ChapterPage,
+  cast: Cast[],
+  direction: "rtl" | "ltr",
+  size: { w: number; h: number },
+) {
+  return [
+    "Use the image generation tool to produce exactly one image. Save it to out/generated.png. Never substitute a copy of an input. If generation fails, report the reason.",
+    "Redraw the attached blue rough (rough.png) as a pencil name (ネーム): the second, firmer rough pass a manga artist makes before the manuscript. Same page, " +
+      size.w +
+      " × " +
+      size.h +
+      " px.",
+    "Keep exactly what the rough decided: the panel borders, every figure's placement and pose, camera, balloon positions and reading flow (" +
+      (direction === "rtl" ? "right to left" : "left to right") +
+      "). Do not recompose.",
+    "Firm it up: dark graphite lines over the loose blue, readable faces and expressions, hands that read, clear silhouettes, simple background shapes where the panel needs a place, and the dialogue written legibly but roughly in the balloons. Still a rough: no clean inking, no shading, no tone, no colour. Grey pencil on white.",
+    "Keep everything non-nude and free of explicit sexual activity.",
+    "Page purpose: " + cp.purpose,
+    ...cp.panels.map((p, i) => "Panel " + (i + 1) + ": " + shotText(p, cast)),
+  ].join("\n");
+}
 export class Planning {
   constructor(private root: string) {}
   nameFile(version: string) {
@@ -178,9 +201,11 @@ export class Planning {
     papers: Paper[],
     runner: Runner,
     bin: string,
-    apply: (version: string) => Promise<void>,
+    apply: (version: string, medium: "blue" | "pencil") => Promise<void>,
     draw: typeof render = render,
     medium: "blue" | "pencil" = "pencil",
+    // pencil over this blue version instead of from scratch
+    over?: string,
   ) {
     const L = layout(page, v.direction, papers);
     const size = generationSize(L.geometry.sheet.w, L.geometry.sheet.h);
@@ -200,9 +225,24 @@ export class Planning {
           await framesImage(page, v.direction, papers, size),
         );
         await task.report(5);
-        await draw(task, bin, namePrompt(cp, v.cast, v.direction, size), [
-          "inputs/frames.png",
-        ]);
+        if (over) {
+          await writeFile(
+            join(task.dir, "inputs", "rough.png"),
+            await sharp(this.nameFile(over))
+              .resize(size.w, size.h, { fit: "fill" })
+              .png()
+              .toBuffer(),
+          );
+          await draw(
+            task,
+            bin,
+            namePencilPrompt(cp, v.cast, v.direction, size),
+            ["inputs/rough.png", "inputs/frames.png"],
+          );
+        } else
+          await draw(task, bin, namePrompt(cp, v.cast, v.direction, size), [
+            "inputs/frames.png",
+          ]);
         task.signal.throwIfAborted();
         const version = crypto.randomUUID();
         await mkdir(join(this.root, "names"), { recursive: true });
@@ -218,7 +258,7 @@ export class Planning {
           img = await blue(img, size.w, size.h);
         }
         await writeFile(this.nameFile(version), img, { flag: "wx" });
-        await apply(version);
+        await apply(version, medium);
       },
     });
   }

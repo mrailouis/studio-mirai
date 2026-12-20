@@ -1,3 +1,12 @@
+import { z as zz } from "zod";
+const scaffoldArt = zz.object({
+  detail: zz.enum(["simple", "standard", "detailed"]),
+  faces: zz.enum(["manga", "semi-real"]),
+  backgrounds: zz.enum(["minimal", "simplified", "full"]),
+  line: zz.enum(["bold", "varied", "scratchy", "fine"]),
+  blacks: zz.enum(["light", "balanced", "heavy"]),
+  notes: zz.string().max(600),
+});
 import { z } from "zod";
 import { severity } from "./editor.ts";
 // Settings and character scaffolding (設定): the structured world + cast the editor drafts
@@ -69,16 +78,19 @@ export const scaffold = z.object({
     )
     .max(15),
   strengths: z.array(z.string().max(400)).max(5),
+  // the editor's proposal for how the pages are drawn; older drafts have none
+  art: scaffoldArt.optional(),
 });
 export type Scaffold = z.infer<typeof scaffold>;
 export const scaffoldJsonSchema = () =>
-  z.toJSONSchema(scaffold, { target: "draft-7" });
+  z.toJSONSchema(scaffold.extend({ art: scaffoldArt }), { target: "draft-7" });
 export const scaffoldRequest = [
   "Draft the settings and cast (設定) from our conversation so far, as the structured result.",
   "Fill every field; where the author hasn't decided, propose something specific and say so in the issues.",
   "For each character: a concrete want and a different underlying need, a real flaw that causes trouble on the page, a voice including their first-person pronoun (一人称), a look an artist can draw, and a silhouette note that tells them apart in black at thumbnail size.",
   "Then critique the scaffold strictly, worst first: characters doing the same job, a lead with no flaw or no active goal, an antagonist with no logic, look-alike silhouettes or hair, world rules that remove tension or contradict each other, locations the story never needs, anything too close to an existing manga (name it).",
   "Strengths: at most a few, only real ones.",
+  "Art: propose the drawing style that suits this genre, demographic and target magazine: detail (simple weekly, standard monthly or detailed seinen), faces, backgrounds, line, solid blacks, and short notes naming the look in plain words (no artist names).",
 ].join(" ");
 /** Codex prompt for a character reference sheet. It's reference for the artist to redraw. */
 export function sheetPrompt(

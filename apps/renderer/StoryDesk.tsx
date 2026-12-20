@@ -22,6 +22,9 @@ import i18n from "../../packages/i18n";
 import { EditorDesk, ReviewCard, Markdown } from "./EditorDesk";
 import { plannedPages, type Target } from "../../packages/core/review";
 import { roles } from "../../packages/core/scaffold";
+import { boards } from "../../packages/core/preproduction";
+import { Guide } from "./Guide";
+import { Documents } from "./Documents";
 const t = (k: string, v: Record<string, unknown> = {}) =>
   String(i18n.t(k, v as never));
 type Props = {
@@ -161,7 +164,7 @@ export function NameThumb({
     </svg>
   );
 }
-function useName(api: Bridge, version: string | undefined) {
+export function useName(api: Bridge, version: string | undefined) {
   const [url, set] = useState("");
   useEffect(() => {
     set("");
@@ -180,8 +183,18 @@ function PageCard({
   busy,
   c,
   cp,
-}: Props & { c: Chapter; cp: ChapterPage }) {
+  mode = "all",
+}: Props & { c: Chapter; cp: ChapterPage; mode?: ChapterMode }) {
   const [open, setOpen] = useState(false);
+  const b = boards(cp);
+  const blueUrl = useName(
+    api,
+    mode === "storyboard" ? (b.blue ?? undefined) : undefined,
+  );
+  const pencilUrl = useName(
+    api,
+    mode === "storyboard" ? (b.pencil ?? undefined) : undefined,
+  );
   const [sketch, setSketch] = useState(true);
   const [medium, setMedium] = useState<"blue" | "pencil">("pencil");
   const page = s.pages?.find((p) => p.id === cp.layout);
@@ -213,7 +226,23 @@ function PageCard({
         )}
         <small>{t("panels", { n: cp.panels.length })}</small>
       </div>
-      {name ? (
+      {mode === "storyboard" ? (
+        <div className="boardPair">
+          {(["blue", "pencil"] as const).map((k) => {
+            const url = k === "blue" ? blueUrl : pencilUrl;
+            return (
+              <figure key={k}>
+                {url ? (
+                  <img className="nameThumb" src={url} alt={t("sb_" + k)} />
+                ) : (
+                  <div className="nameThumb empty">{t("sb_none")}</div>
+                )}
+                <figcaption>{t("sb_" + k)}</figcaption>
+              </figure>
+            );
+          })}
+        </div>
+      ) : name && mode === "all" ? (
         <img className="nameThumb" src={name} alt={t("nameSketch")} />
       ) : (
         <NameThumb
@@ -223,7 +252,7 @@ function PageCard({
           papers={s.project?.papers ?? []}
         />
       )}
-      {cp.names.length > 0 && (
+      {cp.names.length > 0 && mode === "all" && (
         <label className="tick">
           <input
             type="checkbox"
@@ -234,65 +263,129 @@ function PageCard({
         </label>
       )}
       <p>{cp.purpose}</p>
-      <div className="actions">
-        <label>
-          {t("storyboardMedium")}{" "}
-          <select
-            value={medium}
-            onChange={(e) => setMedium(e.target.value as "blue" | "pencil")}
-          >
-            <option value="pencil">{t("stage_graphite")}</option>
-            <option value="blue">{t("stage_blue")}</option>
-          </select>
-        </label>
-        <button
-          disabled={busy || !!running}
-          onClick={() =>
-            call({ type: "chapterName", chapter: c.id, page: cp.id, medium })
-          }
-        >
-          <PenLine />
-          {running
-            ? t(running.status) + " · " + running.progress + "%"
-            : t(cp.names.length ? "redrawName" : "drawName")}
-        </button>
-        {!cp.layout && (
+      {mode === "storyboard" && (
+        <div className="actions">
           <button
-            disabled={busy}
+            className={b.blue && b.pencil ? "" : "primary"}
+            disabled={busy || !!running}
             onClick={() =>
-              call({ type: "chapterLayout", chapter: c.id, page: cp.id })
+              call({
+                type: "storyboard",
+                chapter: c.id,
+                page: cp.id,
+                redo: !!(b.blue && b.pencil),
+              })
             }
           >
-            <LayoutGrid />
-            {t("layOut")}
+            <PenLine />
+            {running
+              ? t(running.status) + " · " + running.progress + "%"
+              : t(b.blue && b.pencil ? "sb_redo" : "sb_draw")}
           </button>
-        )}
-        <button onClick={() => setOpen(!open)}>
-          {t(open ? "closePanels" : "editPanels")}
-        </button>
-        <button
-          disabled={busy || !!reviewing}
-          onClick={() =>
-            call({ type: "nameReview", chapter: c.id, page: cp.id })
-          }
-        >
-          <Sparkles />
-          {reviewing
-            ? t(reviewing.status) + " · " + reviewing.progress + "%"
-            : t("reviewName")}
-        </button>
-        <button
-          className={cp.nameOk ? "" : "primary"}
-          disabled={busy}
-          onClick={() =>
-            call({ type: "nameOk", chapter: c.id, page: cp.id, ok: !cp.nameOk })
-          }
-        >
-          <Check />
-          {t(cp.nameOk ? "nameOkUndo" : "nameOkGive")}
-        </button>
-      </div>
-      {lastReview && <ReviewCard r={lastReview} compact />}
+          <button
+            disabled={busy || !!reviewing || !cp.names.length}
+            onClick={() =>
+              call({ type: "nameReview", chapter: c.id, page: cp.id })
+            }
+          >
+            <Sparkles />
+            {reviewing
+              ? t(reviewing.status) + " · " + reviewing.progress + "%"
+              : t("reviewName")}
+          </button>
+          <button
+            className={cp.nameOk ? "" : "primary"}
+            disabled={busy}
+            onClick={() =>
+              call({
+                type: "nameOk",
+                chapter: c.id,
+                page: cp.id,
+                ok: !cp.nameOk,
+              })
+            }
+          >
+            <Check />
+            {t(cp.nameOk ? "nameOkUndo" : "nameOkGive")}
+          </button>
+          <button onClick={() => setOpen(!open)}>
+            {t(open ? "closePanels" : "editPanels")}
+          </button>
+        </div>
+      )}
+      {mode === "plot" && (
+        <div className="actions">
+          <button onClick={() => setOpen(!open)}>
+            {t(open ? "closePanels" : "editPanels")}
+          </button>
+        </div>
+      )}
+      {mode === "all" && (
+        <div className="actions">
+          <label>
+            {t("storyboardMedium")}{" "}
+            <select
+              value={medium}
+              onChange={(e) => setMedium(e.target.value as "blue" | "pencil")}
+            >
+              <option value="pencil">{t("stage_graphite")}</option>
+              <option value="blue">{t("stage_blue")}</option>
+            </select>
+          </label>
+          <button
+            disabled={busy || !!running}
+            onClick={() =>
+              call({ type: "chapterName", chapter: c.id, page: cp.id, medium })
+            }
+          >
+            <PenLine />
+            {running
+              ? t(running.status) + " · " + running.progress + "%"
+              : t(cp.names.length ? "redrawName" : "drawName")}
+          </button>
+          {!cp.layout && (
+            <button
+              disabled={busy}
+              onClick={() =>
+                call({ type: "chapterLayout", chapter: c.id, page: cp.id })
+              }
+            >
+              <LayoutGrid />
+              {t("layOut")}
+            </button>
+          )}
+          <button onClick={() => setOpen(!open)}>
+            {t(open ? "closePanels" : "editPanels")}
+          </button>
+          <button
+            disabled={busy || !!reviewing}
+            onClick={() =>
+              call({ type: "nameReview", chapter: c.id, page: cp.id })
+            }
+          >
+            <Sparkles />
+            {reviewing
+              ? t(reviewing.status) + " · " + reviewing.progress + "%"
+              : t("reviewName")}
+          </button>
+          <button
+            className={cp.nameOk ? "" : "primary"}
+            disabled={busy}
+            onClick={() =>
+              call({
+                type: "nameOk",
+                chapter: c.id,
+                page: cp.id,
+                ok: !cp.nameOk,
+              })
+            }
+          >
+            <Check />
+            {t(cp.nameOk ? "nameOkUndo" : "nameOkGive")}
+          </button>
+        </div>
+      )}
+      {lastReview && mode !== "plot" && <ReviewCard r={lastReview} compact />}
       {cp.layout && (
         <small>{t("layoutReady", { name: page?.title ?? "" })}</small>
       )}
@@ -392,7 +485,9 @@ function PageCard({
     </article>
   );
 }
-function Chapters(props: Props) {
+export type ChapterMode = "all" | "plot" | "storyboard";
+export function Chapters(props: Props & { mode?: ChapterMode }) {
+  const mode = props.mode ?? "all";
   const { s, call, busy } = props;
   const chapters = s.project?.series.chapters ?? [];
   const [sel, select] = useState("");
@@ -425,84 +520,102 @@ function Chapters(props: Props) {
   const failed = s.jobs.find(
     (j) => j.label === "plan" && j.status === "failed",
   );
+  const boarded = c
+    ? c.pages.filter((p) => {
+        const b = boards(p);
+        return b.blue && b.pencil;
+      }).length
+    : 0;
+  const storyboarding = s.jobs.some(
+    (j) =>
+      j.label?.startsWith("name|") &&
+      j.chapter === c?.id &&
+      ["queued", "running"].includes(j.status),
+  );
   return (
     <div className="chapters">
-      <form
-        className="planForm"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void call({ type: "chapterPlan", number: next, ...form });
-        }}
-      >
-        <h3>{t("planChapterN", { n: next })}</h3>
-        <p>{t(s.project?.bible.premise ? "planHint" : "planNoPremise")}</p>
-        <div className="grid3">
+      {mode !== "storyboard" && (
+        <form
+          className="planForm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void call({ type: "chapterPlan", number: next, ...form });
+          }}
+        >
+          <h3>{t("planChapterN", { n: next })}</h3>
+          <p>{t(s.project?.bible.premise ? "planHint" : "planNoPremise")}</p>
+          <div className="grid3">
+            <label>
+              {t("chapterTitle")}
+              <input
+                value={form.title}
+                maxLength={120}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+              />
+            </label>
+            <label>
+              {t("pageCount")}
+              <input
+                type="number"
+                min={1}
+                max={60}
+                value={form.pages}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    pages: Math.min(
+                      60,
+                      Math.max(1, Number(e.target.value) || 1),
+                    ),
+                  })
+                }
+              />
+            </label>
+            <label>
+              {t("structure")}
+              <select
+                value={form.structure}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    structure: e.target.value as Chapter["structure"],
+                  })
+                }
+              >
+                {(["kishotenketsu", "three-act", "free"] as const).map((k) => (
+                  <option key={k} value={k}>
+                    {t("struct_" + k)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <label>
-            {t("chapterTitle")}
-            <input
-              value={form.title}
-              maxLength={120}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
+            {t("editorNotes")}
+            <textarea
+              rows={2}
+              maxLength={4000}
+              value={form.notes}
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+              placeholder={t("editorNotesHint")}
             />
           </label>
-          <label>
-            {t("pageCount")}
-            <input
-              type="number"
-              min={1}
-              max={60}
-              value={form.pages}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  pages: Math.min(60, Math.max(1, Number(e.target.value) || 1)),
-                })
-              }
-            />
-          </label>
-          <label>
-            {t("structure")}
-            <select
-              value={form.structure}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  structure: e.target.value as Chapter["structure"],
-                })
-              }
-            >
-              {(["kishotenketsu", "three-act", "free"] as const).map((k) => (
-                <option key={k} value={k}>
-                  {t("struct_" + k)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <label>
-          {t("editorNotes")}
-          <textarea
-            rows={2}
-            maxLength={4000}
-            value={form.notes}
-            onChange={(e) => setForm({ ...form, notes: e.target.value })}
-            placeholder={t("editorNotesHint")}
-          />
-        </label>
-        <button className="primary" disabled={busy || !!planning}>
-          <Sparkles />
-          {planning
-            ? t(planning.status) + " · " + planning.progress + "%"
-            : t("planWithProvider", {
-                provider: s.settings.planner === "codex" ? "Codex" : "Claude",
-              })}
-        </button>
-        {failed && !planning && (
-          <small role="alert">
-            {t("planFailed", { detail: failed.detail ?? "" })}
-          </small>
-        )}
-      </form>
+          <button className="primary" disabled={busy || !!planning}>
+            <Sparkles />
+            {planning
+              ? t(planning.status) + " · " + planning.progress + "%"
+              : t("planWithProvider", {
+                  provider: s.settings.planner === "codex" ? "Codex" : "Claude",
+                })}
+          </button>
+          {failed && !planning && (
+            <small role="alert">
+              {t("planFailed", { detail: failed.detail ?? "" })}
+            </small>
+          )}
+        </form>
+      )}
+      {mode === "storyboard" && !c && <p>{t("sb_noChapter")}</p>}
       {c && (
         <section className="chapterView">
           <div className="line divider">
@@ -545,99 +658,137 @@ function Chapters(props: Props) {
             </div>
           </div>
           <p>{c.synopsis}</p>
-          <div className="actions">
-            <label>
-              {t("storyboardMedium")}{" "}
-              <select
-                value={batchMedium}
-                onChange={(e) =>
-                  setBatchMedium(e.target.value as "blue" | "pencil")
-                }
-              >
-                <option value="pencil">{t("stage_graphite")}</option>
-                <option value="blue">{t("stage_blue")}</option>
-              </select>
-            </label>
-            <button
-              disabled={busy || !c.pages.some((p) => !p.names.length)}
-              onClick={async () => {
-                for (const p of c.pages.filter((page) => !page.names.length)) {
-                  if (
-                    !(await call({
-                      type: "chapterName",
-                      chapter: c.id,
-                      page: p.id,
-                      medium: batchMedium,
-                    }))
-                  )
-                    break;
-                }
-              }}
-            >
-              {t("drawMissingNames")}
-            </button>
-          </div>
-          <small>{t("drawMissingNamesHint")}</small>
-          <div className="actions">
-            <button
-              disabled={busy || !!plotReviewing}
-              onClick={() => call({ type: "chapterReview", chapter: c.id })}
-            >
-              <Sparkles />
-              {plotReviewing
-                ? t(plotReviewing.status) + " · " + plotReviewing.progress + "%"
-                : t("reviewPlot")}
-            </button>
-            {route?.name && (
-              <small>
-                {t("aimingFor", { name: route.name, pages: route.pages })}
-              </small>
-            )}
-          </div>
-          {lastPlot && <ReviewCard r={lastPlot} />}
-          <div className="submitBox">
-            <div className="actions">
-              <button
-                disabled={busy}
-                onClick={() => call({ type: "preflightRun", chapter: c.id })}
-              >
-                <Check />
-                {t("runPreflight")}
-              </button>
+          {mode === "storyboard" && (
+            <div className="sbAll">
               <button
                 className="primary"
-                disabled={busy || !!packaging}
-                onClick={() => call({ type: "chapterPackage", chapter: c.id })}
+                disabled={busy || storyboarding || boarded === c.pages.length}
+                onClick={() =>
+                  call({
+                    type: "storyboard",
+                    chapter: c.id,
+                    page: null,
+                    redo: false,
+                  })
+                }
               >
-                <Sparkles />
-                {packaging
-                  ? t(packaging.status) + " · " + packaging.progress + "%"
-                  : t("buildPackage")}
+                <PenLine />
+                {t("sb_all")}
+              </button>
+              <progress max={c.pages.length} value={boarded} />
+              <span>
+                {t("sb_progress", { n: boarded, total: c.pages.length })}
+                {storyboarding ? " · " + t("running") : ""}
+              </span>
+              <small>{t("sb_allHint")}</small>
+            </div>
+          )}
+          {mode === "all" && (
+            <div className="actions">
+              <label>
+                {t("storyboardMedium")}{" "}
+                <select
+                  value={batchMedium}
+                  onChange={(e) =>
+                    setBatchMedium(e.target.value as "blue" | "pencil")
+                  }
+                >
+                  <option value="pencil">{t("stage_graphite")}</option>
+                  <option value="blue">{t("stage_blue")}</option>
+                </select>
+              </label>
+              <button
+                disabled={busy || !c.pages.some((p) => !p.names.length)}
+                onClick={async () => {
+                  for (const p of c.pages.filter(
+                    (page) => !page.names.length,
+                  )) {
+                    if (
+                      !(await call({
+                        type: "chapterName",
+                        chapter: c.id,
+                        page: p.id,
+                        medium: batchMedium,
+                      }))
+                    )
+                      break;
+                  }
+                }}
+              >
+                {t("drawMissingNames")}
               </button>
             </div>
-            <small>{t("packageHint")}</small>
-            {s.preflight?.chapter === c.id &&
-              (s.preflight.findings.length ? (
-                <ul className="risks">
-                  {s.preflight.findings.map((f, i) => (
-                    <li key={i} className={f.severity}>
-                      <strong>
-                        {t("sev_" + f.severity)}
-                        {f.page ? " · p." + f.page : ""} · {t("pf_" + f.code)}
-                      </strong>
-                      {f.detail && <span>{f.detail}</span>}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="verdict ready-to-plot">{t("preflightClean")}</p>
-              ))}
-            {c.lastPackage && (
-              <small className="report">
-                {t("lastPackage")} {c.lastPackage}
-              </small>
-            )}
-          </div>
+          )}
+          {mode === "all" && <small>{t("drawMissingNamesHint")}</small>}
+          {mode !== "storyboard" && (
+            <div className="actions">
+              <button
+                disabled={busy || !!plotReviewing}
+                onClick={() => call({ type: "chapterReview", chapter: c.id })}
+              >
+                <Sparkles />
+                {plotReviewing
+                  ? t(plotReviewing.status) +
+                    " · " +
+                    plotReviewing.progress +
+                    "%"
+                  : t("reviewPlot")}
+              </button>
+              {route?.name && (
+                <small>
+                  {t("aimingFor", { name: route.name, pages: route.pages })}
+                </small>
+              )}
+            </div>
+          )}
+          {lastPlot && mode !== "storyboard" && <ReviewCard r={lastPlot} />}
+          {mode === "all" && (
+            <div className="submitBox">
+              <div className="actions">
+                <button
+                  disabled={busy}
+                  onClick={() => call({ type: "preflightRun", chapter: c.id })}
+                >
+                  <Check />
+                  {t("runPreflight")}
+                </button>
+                <button
+                  className="primary"
+                  disabled={busy || !!packaging}
+                  onClick={() =>
+                    call({ type: "chapterPackage", chapter: c.id })
+                  }
+                >
+                  <Sparkles />
+                  {packaging
+                    ? t(packaging.status) + " · " + packaging.progress + "%"
+                    : t("buildPackage")}
+                </button>
+              </div>
+              <small>{t("packageHint")}</small>
+              {s.preflight?.chapter === c.id &&
+                (s.preflight.findings.length ? (
+                  <ul className="risks">
+                    {s.preflight.findings.map((f, i) => (
+                      <li key={i} className={f.severity}>
+                        <strong>
+                          {t("sev_" + f.severity)}
+                          {f.page ? " · p." + f.page : ""} · {t("pf_" + f.code)}
+                        </strong>
+                        {f.detail && <span>{f.detail}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="verdict ready-to-plot">{t("preflightClean")}</p>
+                ))}
+              {c.lastPackage && (
+                <small className="report">
+                  {t("lastPackage")} {c.lastPackage}
+                </small>
+              )}
+            </div>
+          )}
           <ol className="beats">
             {c.beats.map((b, i) => (
               <li key={i} className={"beat " + b.part}>
@@ -651,7 +802,7 @@ function Chapters(props: Props) {
           </ol>
           <div className="chapterGrid">
             {c.pages.map((cp) => (
-              <PageCard key={cp.id} {...props} c={c} cp={cp} />
+              <PageCard key={cp.id} {...props} c={c} cp={cp} mode={mode} />
             ))}
           </div>
         </section>
@@ -670,7 +821,7 @@ const detailKeys = [
   "silhouette",
 ] as const;
 type Details = Partial<Record<(typeof detailKeys)[number] | "role", string>>;
-function SheetThumb({
+export function SheetThumb({
   api,
   character,
   sheet,
@@ -694,7 +845,7 @@ function SheetThumb({
     <span className="sheetThumb" />
   );
 }
-function Bible(props: Props) {
+export function Bible(props: Props & { hideSwitch?: boolean }) {
   const { s, call, busy, api } = props;
   const p = s.project!;
   const from = () => ({
@@ -772,7 +923,7 @@ function Bible(props: Props) {
   );
   return (
     <div className="bible">
-      <EditorDesk {...props} thread="settings" />
+      <EditorDesk {...props} thread="settings" hideSwitch={props.hideSwitch} />
       <h3>{t("bibleTitle")}</h3>
       <p>{t("bibleHandoffHint")}</p>
       <label>
@@ -1147,7 +1298,7 @@ function Poses({ s, call, busy }: Props) {
     </div>
   );
 }
-function Board({ s, call, busy }: Props) {
+export function Board({ s, call, busy }: Props) {
   const chapters = s.project?.series.chapters ?? [];
   const [sel, select] = useState("");
   const c = chapters.find((x) => x.id === sel) ?? chapters.at(-1);
@@ -1284,64 +1435,34 @@ function Conversations({ api, s }: Props) {
     </div>
   );
 }
+const tabs = [
+  "guide",
+  "docs",
+  "editor",
+  "bible",
+  "route",
+  "chapters",
+  "poses",
+  "board",
+  "history",
+] as const;
+type Tab = (typeof tabs)[number];
 export function StoryDesk(props: Props) {
-  const [tab, setTab] = useState<
-    "editor" | "bible" | "route" | "chapters" | "poses" | "board" | "history"
-  >(
-    () =>
-      (sessionStorage.getItem(`mirai:tab:${props.s.project?.id}`) as
-        | "editor"
-        | "bible"
-        | "route"
-        | "chapters"
-        | "poses"
-        | "board"
-        | "history") || "editor",
-  );
+  const [tab, setTab] = useState<Tab>(() => {
+    const saved = sessionStorage.getItem(`mirai:tab:${props.s.project?.id}`);
+    return tabs.includes(saved as Tab) ? (saved as Tab) : "guide";
+  });
   useEffect(() => {
     if (props.s.project)
       sessionStorage.setItem(`mirai:tab:${props.s.project.id}`, tab);
   }, [tab, props.s.project?.id]);
   if (!props.s.project) return null;
-  const project = props.s.project;
-  const hasPitch = Boolean((project as { pitch?: unknown }).pitch);
-  const guideTab = !hasPitch
-    ? "editor"
-    : !project.characters.length
-      ? "bible"
-      : !project.series.chapters.length ||
-          project.series.chapters.some((c) =>
-            c.pages.some((p) => !p.names.length),
-          )
-        ? "chapters"
-        : "board";
-  const guideText = !hasPitch
-    ? "workflowEditor"
-    : !project.characters.length
-      ? "workflowCast"
-      : !project.series.chapters.length
-        ? "workflowChapter"
-        : project.series.chapters.some((c) =>
-              c.pages.some((p) => !p.names.length),
-            )
-          ? "workflowNames"
-          : "workflowPages";
   return (
     <section className="storyDesk">
       <div className="line divider">
         <h2>{t("planning")}</h2>
         <div className="stageTabs" role="tablist" aria-label={t("planning")}>
-          {(
-            [
-              "editor",
-              "bible",
-              "route",
-              "chapters",
-              "poses",
-              "board",
-              "history",
-            ] as const
-          ).map((k) => (
+          {tabs.map((k) => (
             <button
               key={k}
               role="tab"
@@ -1353,11 +1474,17 @@ export function StoryDesk(props: Props) {
           ))}
         </div>
       </div>
-      <div className="submitBox workflowGuide">
-        <strong>{t("workflowGuide")}</strong> <span>{t(guideText)} </span>{" "}
-        <button onClick={() => setTab(guideTab)}>{t("tab_" + guideTab)}</button>
-      </div>
-      {tab === "editor" ? (
+      {tab !== "guide" && tab !== "docs" && (
+        <p className="toolsNote">
+          {t("toolsNote")}{" "}
+          <button onClick={() => setTab("guide")}>{t("tab_guide")}</button>
+        </p>
+      )}
+      {tab === "guide" ? (
+        <Guide {...props} />
+      ) : tab === "docs" ? (
+        <Documents {...props} />
+      ) : tab === "editor" ? (
         <EditorDesk
           key={props.s.project.id + ":concept"}
           {...props}

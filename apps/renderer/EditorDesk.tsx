@@ -418,15 +418,51 @@ function RouteCard({
     </article>
   );
 }
+/** Claude or Codex plans; both read the same project conversations and documents. */
+export function PlannerSwitch({
+  s,
+  call,
+  disabled,
+}: Pick<Props, "s" | "call"> & { disabled?: boolean }) {
+  return (
+    <div
+      className="actions plannerSwitch"
+      role="group"
+      aria-label={t("plannerProvider")}
+    >
+      <span>{t("plannerProvider")}</span>
+      {(["claude", "codex"] as const).map((provider) => (
+        <button
+          key={provider}
+          type="button"
+          aria-pressed={s.settings.planner === provider}
+          disabled={disabled}
+          className={s.settings.planner === provider ? "primary" : ""}
+          onClick={() =>
+            void call({
+              type: "settings",
+              value: { ...s.settings, planner: provider },
+            })
+          }
+        >
+          {provider === "claude" ? "Claude" : "Codex"}
+        </button>
+      ))}
+      <small>{t("plannerKeepsHistory")}</small>
+    </div>
+  );
+}
 export function EditorDesk({
   s,
   call,
   busy,
   thread = "concept",
   onPitchApplied,
+  hideSwitch,
 }: Props & {
   thread?: "concept" | "settings" | "route";
   onPitchApplied?: () => void;
+  hideSwitch?: boolean;
 }) {
   const id = thread;
   const concept = thread === "concept";
@@ -454,26 +490,9 @@ export function EditorDesk({
   return (
     <div className="editorDesk">
       <div className="chat">
-        <div className="actions" role="group" aria-label={t("plannerProvider")}>
-          <span>{t("plannerProvider")}</span>
-          {(["claude", "codex"] as const).map((provider) => (
-            <button
-              key={provider}
-              type="button"
-              aria-pressed={s.settings.planner === provider}
-              disabled={busy || !!running}
-              className={s.settings.planner === provider ? "primary" : ""}
-              onClick={() =>
-                void call({
-                  type: "settings",
-                  value: { ...s.settings, planner: provider },
-                })
-              }
-            >
-              {provider === "claude" ? "Claude" : "Codex"}
-            </button>
-          ))}
-        </div>
+        {!hideSwitch && (
+          <PlannerSwitch s={s} call={call} disabled={busy || !!running} />
+        )}
         <p className="chatIntro">
           {t(
             concept

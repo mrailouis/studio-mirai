@@ -1,3 +1,4 @@
+import { preState, defaultPre } from "./preproduction.ts";
 import { artStyle, defaultArtStyle } from "./style.ts";
 import { z } from "zod";
 import { paper } from "./paper.ts";
@@ -61,6 +62,8 @@ export const project = z.looseObject({
     asset.extend({ tags: strings, text: z.string().max(600).default("") }),
   ),
   series: z.looseObject({ chapters: z.array(chapter) }),
+  // where the author is in guided pre-production
+  pre: preState.default(defaultPre),
   // Custom paper presets measured with the calibration screen.
   papers: z.array(paper).max(40).default([]),
 });

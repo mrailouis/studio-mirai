@@ -154,7 +154,17 @@ function App() {
         });
       set((old) => {
         const byId = new Map(old.jobs.map((j) => [j.id, j]));
+        // screen data one request loads must survive another screen's request (same project only)
+        const kept =
+          old.folder === next.folder
+            ? Object.fromEntries(
+                (["editor", "editorHistory", "pre", "docs", "board"] as const)
+                  .filter((k) => next[k] === undefined && old[k] !== undefined)
+                  .map((k) => [k, old[k]]),
+              )
+            : {};
         return {
+          ...kept,
           ...next,
           jobs: next.jobs.map((j) => newer(byId.get(j.id), j)),
         };

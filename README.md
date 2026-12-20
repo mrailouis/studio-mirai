@@ -25,6 +25,31 @@ Electron + React + TypeScript. English and Japanese UI.
 
 Full plan in [docs/spec.md](docs/spec.md).
 
+## Pre-production guide
+
+Planning opens on a step-by-step guide. Each step explains what happens, has the one or two buttons
+that do it, and a checklist; **Proceed** carries the step's draft into the project and moves on.
+Going back never deletes anything.
+
+1. **Concept**: talk the idea through with the editor, then draft the 企画書 (pitch).
+2. **World, cast and art style**: the editor drafts the world, every character and an art style,
+   with a critique; edit anything in the bible.
+3. **Target magazine**: research contests and magazines, aim for one.
+4. **Character sheets**: a reference sheet for every character, in the art style.
+5. **Plot**: plan the chapter at the target's page count, then a plot review.
+6. **Storyboards**: every page gets a blue rough, then a pencil rough drawn over it.
+7. **Board**: every page tracked, ready for re-storyboarding, final changes and inking.
+
+Claude or Codex can plan any step; switching keeps every conversation, because conversations
+and documents belong to the project and both models read them.
+
+## Documents
+
+Each project has a document browser (Planning → Documents) and a `docs/` folder: the pitch,
+world, each character, art style, target, chapters with every page script, market references and
+conversations are written as Markdown after every step. Notes you write there, and notes the
+editor files when asked to write something down, are read by the editor and the planner.
+
 ## Art style
 
 Each project has an art style in **Planning → Bible and cast**: detail (simple weekly, standard

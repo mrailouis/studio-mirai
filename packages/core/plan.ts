@@ -57,6 +57,8 @@ export const chapterPage = plannedPage.extend({
   layout: z.uuid().nullable(),
   // Codex name sketch (file names/<id>.png), newest last
   names: z.array(z.uuid()).max(40),
+  // blue or pencil, per name version (older versions: pencil)
+  nameMedium: z.record(z.string(), z.enum(["blue", "pencil"])).default({}),
   // ネームOK: the name is approved; drawing stages wait for this
   nameOk: z.boolean().default(false),
   due: z.string().max(10).nullable(),

@@ -1351,3 +1351,193 @@ progress {
   flex-direction: column;
   gap: 10px;
 }
+/* Guided pre-production */
+.guide {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+.guideSteps {
+  position: sticky;
+  top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.guideSteps ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.guideSteps button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
+}
+.guideSteps button.done svg {
+  color: #2f7d4f;
+}
+.guideSteps button.current {
+  border-color: var(--red);
+  font-weight: 600;
+}
+.guideMain {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.guideHow {
+  border: var(--rule);
+  border-radius: 6px;
+  padding: 10px 14px;
+  background: #fff;
+}
+.guideHow p {
+  margin: 0 0 6px;
+}
+.guideHow ol {
+  margin: 0;
+  padding-inline-start: 20px;
+  line-height: 1.6;
+}
+.guideFooter {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper, #f6f1e8);
+  border-top: var(--rule);
+  padding: 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.guideFooter .checks {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.guideFooter .checks li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.guideFooter .checks svg {
+  width: 14px;
+  height: 14px;
+}
+.guideFooter .checks .ok svg {
+  color: #2f7d4f;
+}
+.guideFooter .checks .need {
+  color: var(--red);
+}
+.guideFooter .checks .advice {
+  opacity: 0.75;
+}
+.plannerSwitch small {
+  flex-basis: 100%;
+  opacity: 0.7;
+}
+.sbAll {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.sbAll small {
+  flex-basis: 100%;
+}
+.boardPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.boardPair figure {
+  margin: 0;
+}
+.boardPair figcaption {
+  font-size: 12px;
+  text-align: center;
+}
+.nameThumb.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 257 / 364;
+  border: 1px dashed #bbb;
+  font-size: 12px;
+  color: #888;
+}
+.castGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.sheetRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.guideBible > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 6px 0;
+}
+.toolsNote {
+  font-size: 13px;
+  opacity: 0.8;
+}
+/* Documents */
+.docsBrowser {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+.docsBrowser nav {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+.docsBrowser nav h4 {
+  margin: 4px 0;
+}
+.docsBrowser nav ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.docsBrowser nav li button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
+  border-color: transparent;
+}
+.docsBrowser nav li button[aria-current="page"] {
+  border-color: var(--red);
+}
+.docView {
+  border: var(--rule);
+  border-radius: 6px;
+  background: #fff;
+  padding: 14px 18px;
+  min-height: 50vh;
+  min-width: 0;
+}
+.docView img {
+  max-width: 100%;
+}
+.noteEdit {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
