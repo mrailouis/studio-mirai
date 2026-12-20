@@ -1,5 +1,5 @@
 import { join, basename } from "node:path";
-import { readFile, mkdir, lstat } from "node:fs/promises";
+import { readFile, mkdir, lstat, writeFile } from "node:fs/promises";
 import atomic from "write-file-atomic";
 import { createProject, migrate } from "../../packages/core/project.ts";
 import {
@@ -40,6 +40,15 @@ import { Drawings } from "../../packages/jobs/drawings.ts";
 import { Tones, type Inputs } from "../../packages/jobs/tone.ts";
 import { palette } from "../../packages/core/tone.ts";
 import { printSheetImage } from "../../packages/export/pdf.ts";
+import {
+  buildPackage,
+  facts,
+  type PageSource,
+} from "../../packages/jobs/submission.ts";
+import {
+  preflight as runPreflight,
+  findingText,
+} from "../../packages/core/preflight.ts";
 import { framesImage } from "../../packages/jobs/planning.ts";
 import { routePlan, type StoredReview } from "../../packages/core/review.ts";
 import {
@@ -601,6 +610,156 @@ export function service(
         s.tone = await tones.load(r.page);
         return s;
       }
+      if (r.type === "preflightRun" || r.type === "chapterPackage") {
+        if (!s.project || !pages || !drawings || !tones || !runner)
+          return { ...s, error: "invalid" };
+        const c = s.project.series.chapters.find((x) => x.id === r.chapter);
+        if (!c) return { ...s, error: "invalid" };
+        const direction = s.project.direction,
+          papers = s.project.papers;
+        const route =
+          (
+            s.project as {
+              route?: {
+                name?: string;
+                pages?: string;
+                deadline?: string;
+                requirements?: string;
+              };
+            }
+          ).route ?? null;
+        const sources = async (withTone: boolean): Promise<PageSource[]> => {
+          const out: PageSource[] = [];
+          for (const cp of c.pages) {
+            const pg = cp.layout
+              ? pages!.all.find((x) => x.id === cp.layout)
+              : undefined;
+            if (!pg) continue;
+            const cur = await drawings!.current(pg.id);
+            const t = await tones!.load(pg.id);
+            const L = layout(pg, direction, papers);
+            let toned: Buffer | null = null;
+            if (
+              withTone &&
+              cur &&
+              t &&
+              t.drawing === cur.id &&
+              Object.values(t.assign).some((a) => a.percent > 0)
+            )
+              toned = await tones!.print(t, {
+                drawing: drawings!.file(pg.id, cur.id),
+                drawingId: cur.id,
+                panels: L.panels.map((x) => ({
+                  id: x.id,
+                  poly: x.poly as [number, number][],
+                })),
+                sheet: { w: L.geometry.sheet.w, h: L.geometry.sheet.h },
+              });
+            out.push({
+              page: pg,
+              number: cp.number,
+              nameOk: cp.nameOk,
+              planned: cp.panels.reduce(
+                (n, p) => n + p.dialogue.length + p.sfx.length,
+                0,
+              ),
+              drawing: cur ? drawings!.file(pg.id, cur.id) : null,
+              toned,
+              toneStale: !!t && !!cur && t.drawing !== cur.id,
+            });
+          }
+          return out;
+        };
+        if (r.type === "preflightRun") {
+          const src = await sources(false);
+          const pf = [];
+          for (const x of src) pf.push(await facts(x, papers, direction));
+          s.preflight = {
+            chapter: c.id,
+            findings: runPreflight({
+              pages: pf,
+              route,
+              today: new Date().toISOString().slice(0, 10),
+            }),
+          };
+          return s;
+        }
+        if (runner.pending.size >= 20) return { ...s, error: "busy" };
+        const folder = s.folder!;
+        const pitch =
+          (s.project as { pitch?: { title?: string; logline?: string } })
+            .pitch ?? null;
+        await runner.enqueue({
+          kind: "chat",
+          chapter: c.id,
+          label: "package|" + c.id,
+          expect: "out/done.txt",
+          request: { type: "chapterPackage", chapter: c.id },
+          run: async (task) => {
+            const src = await sources(true);
+            await task.report(40);
+            const provenance = [];
+            for (const x of src) {
+              const d = await drawings!.load(x.page.id);
+              const cur = d.versions.find((v) => v.id === d.current);
+              const t = await tones!.load(x.page.id);
+              provenance.push({
+                page: x.number,
+                finalArt: cur
+                  ? {
+                      kind: "hand-drawn",
+                      source: cur.source,
+                      fileName: cur.fileName,
+                      original: cur.original,
+                      cleanup: cur.options,
+                    }
+                  : null,
+                screentone: t
+                  ? {
+                      kind: "mechanical fill of the author's closed regions",
+                      values: [
+                        ...new Set(
+                          Object.values(t.assign).map((a) => a.percent),
+                        ),
+                      ].filter((v) => v > 0),
+                      lpi: t.lpi,
+                      angle: t.angle,
+                    }
+                  : null,
+                lettering: {
+                  kind: "typeset text",
+                  balloons: (x.page.letters ?? []).length,
+                },
+                aiReference:
+                  "AI images were used as reference only and are not in these pages.",
+              });
+            }
+            const stamp = new Date().toISOString().replace(/[-:.Z]/g, "");
+            const out = join(
+              folder,
+              "exports",
+              "chapter-" + c.number + "-submission-" + stamp,
+            );
+            const res = await buildPackage({
+              chapter: c,
+              sources: src,
+              papers,
+              direction,
+              route,
+              pitch,
+              provenance,
+              label: (f) =>
+                (findingText[f.code] ?? f.code) +
+                (f.detail ? " (" + f.detail + ")" : ""),
+              out,
+            });
+            await writeFile(join(task.dir, "out", "done.txt"), res.zip);
+            const now = s.project!.series.chapters.find((x) => x.id === c.id)!;
+            await putChapter({ ...now, lastPackage: res.zip });
+          },
+        });
+        return s;
+      }
       if (r.type === "characterSheet" || r.type === "sheetPreview") {
         if (!s.project || !characters || !runner)
           return { ...s, error: "invalid" };
@@ -1120,7 +1279,7 @@ export function service(
           return { ...s, error: "invalid" };
         if (
           previous?.label &&
-          /^(editor|pitch|scan|scaffold|route|plotreview|namereview|pagereview|tone|clip)\|/.test(
+          /^(editor|pitch|scan|scaffold|route|plotreview|namereview|pagereview|tone|clip|package)\|/.test(
             previous.label,
           ) &&
           s.folder

@@ -58,6 +58,7 @@ export function setFont(bytes: Uint8Array | null) {
   unicodeFont = bytes;
 }
 export const unicodeReady = () => !!unicodeFont;
+export const fontBytes = () => unicodeFont;
 export type Pen = {
   page: PDFPage;
   font: PDFFont;

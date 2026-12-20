@@ -159,6 +159,10 @@ export const request = z.discriminatedUnion("type", [
     index: z.int().min(0).max(20),
   }),
   z.object({ type: z.literal("chapterReview"), chapter: z.uuid() }),
+  z.object({
+    type: z.enum(["preflightRun", "chapterPackage"]),
+    chapter: z.uuid(),
+  }),
   z.object({ type: z.enum(["drawingLoad", "pageReview"]), page: z.uuid() }),
   z.object({
     type: z.literal("drawingImport"),
@@ -282,6 +286,19 @@ export const state = z.object({
   stages: stageStore.optional(),
   drawing: drawingStore.optional(),
   tone: toneState.nullable().optional(),
+  preflight: z
+    .object({
+      chapter: z.uuid(),
+      findings: z.array(
+        z.object({
+          severity: z.enum(["fatal", "major", "minor"]),
+          page: z.int().nullable(),
+          code: z.string(),
+          detail: z.string(),
+        }),
+      ),
+    })
+    .optional(),
   editor: z.object({ thread, library: z.array(reference) }).optional(),
   // per chapter page: panels in its layout and how many have each stage
   board: z

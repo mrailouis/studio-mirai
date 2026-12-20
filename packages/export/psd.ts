@@ -252,7 +252,16 @@ export async function buildTonePsd(o: {
   const { width: W, height: H } = o;
   // white paper at the bottom so the page isn't transparent in CLIP STUDIO
   const paper = new Uint8ClampedArray(W * H * 4).fill(255);
-  const layers: Layer[] = [{ name: "用紙 Paper", left: 0, top: 0, right: W, bottom: H, imageData: { width: W, height: H, data: paper } }];
+  const layers: Layer[] = [
+    {
+      name: "用紙 Paper",
+      left: 0,
+      top: 0,
+      right: W,
+      bottom: H,
+      imageData: { width: W, height: H, data: paper },
+    },
+  ];
   for (const t of o.tones) {
     let x0 = W,
       y0 = H,

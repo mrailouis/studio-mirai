@@ -398,6 +398,11 @@ function Chapters(props: Props) {
       j.label === "plotreview|" + c?.id &&
       ["queued", "running"].includes(j.status),
   );
+  const packaging = s.jobs.find(
+    (j) =>
+      j.label === "package|" + c?.id &&
+      ["queued", "running"].includes(j.status),
+  );
   const lastPlot = c
     ? [...c.reviews].reverse().find((r) => r.kind === "plot")
     : undefined;
@@ -542,6 +547,49 @@ function Chapters(props: Props) {
             )}
           </div>
           {lastPlot && <ReviewCard r={lastPlot} />}
+          <div className="submitBox">
+            <div className="actions">
+              <button
+                disabled={busy}
+                onClick={() => call({ type: "preflightRun", chapter: c.id })}
+              >
+                <Check />
+                {t("runPreflight")}
+              </button>
+              <button
+                className="primary"
+                disabled={busy || !!packaging}
+                onClick={() => call({ type: "chapterPackage", chapter: c.id })}
+              >
+                <Sparkles />
+                {packaging
+                  ? t(packaging.status) + " · " + packaging.progress + "%"
+                  : t("buildPackage")}
+              </button>
+            </div>
+            <small>{t("packageHint")}</small>
+            {s.preflight?.chapter === c.id &&
+              (s.preflight.findings.length ? (
+                <ul className="risks">
+                  {s.preflight.findings.map((f, i) => (
+                    <li key={i} className={f.severity}>
+                      <strong>
+                        {t("sev_" + f.severity)}
+                        {f.page ? " · p." + f.page : ""} · {t("pf_" + f.code)}
+                      </strong>
+                      {f.detail && <span>{f.detail}</span>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="verdict ready-to-plot">{t("preflightClean")}</p>
+              ))}
+            {c.lastPackage && (
+              <small className="report">
+                {t("lastPackage")} {c.lastPackage}
+              </small>
+            )}
+          </div>
           <ol className="beats">
             {c.beats.map((b, i) => (
               <li key={i} className={"beat " + b.part}>

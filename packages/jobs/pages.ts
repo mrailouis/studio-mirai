@@ -9,6 +9,7 @@ import {
 } from "node:fs/promises";
 import atomic from "write-file-atomic";
 import { page, newPage, leaves, type Page } from "../core/layout.ts";
+import { letter } from "../core/letters.ts";
 import { findPaper, type Paper } from "../core/paper.ts";
 import { printPage, testSheet, type PrintMode } from "../export/pdf.ts";
 import type { PrintStage } from "../core/stages.ts";
@@ -58,6 +59,8 @@ export class Pages {
   async save(input: Page) {
     const old = this.get(input.id);
     const value = page.parse({ ...input, created: old.created });
+    // lettering is validated strictly here (the page schema keeps it loose)
+    letter.array().max(300).parse(value.letters);
     const ids = new Set([
       ...leaves(value.root).map((l) => l.id),
       ...value.insets.map((i) => i.id),

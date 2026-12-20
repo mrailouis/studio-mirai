@@ -1261,3 +1261,54 @@ progress {
 .regionList button[aria-pressed="true"] {
   border-color: var(--red);
 }
+/* Lettering (M12) */
+.letterPanel {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+.letterPanel .actions {
+  flex-wrap: wrap;
+  margin-top: 0;
+}
+.letterList {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+.letterList li {
+  border: var(--rule);
+  border-radius: 5px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.letterList li.on {
+  border-color: var(--red);
+}
+.letterRow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.letterRow input[type="number"] {
+  width: 64px;
+}
+.pageSheet .letters {
+  cursor: move;
+}
+.submitBox {
+  border: var(--rule);
+  border-radius: 6px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block: 10px;
+}

@@ -328,6 +328,16 @@ try {
   await page.locator(".pageStrip button").nth(1).waitFor();
   if (shots)
     await page.screenshot({ path: join(shots, "story.png"), fullPage: true });
+  // lettering from the plan on the first laid-out page, then preflight
+  await page.locator(".pageStrip button").first().click();
+  await click("Letter from the plan");
+  await page.locator(".letterList li").first().waitFor();
+  await click("Save page");
+  await page.locator(".pageDesk").getByRole("button", { name: "Saved", exact: true }).first().waitFor();
+  await story.getByRole("tab", { name: "Chapters" }).click();
+  await click("Preflight");
+  await story.locator(".submitBox .risks li").first().waitFor();
+  assert.match(await story.locator(".submitBox").innerText(), /No final art/);
   // board
   await story.getByRole("tab", { name: "Board" }).click();
   await story

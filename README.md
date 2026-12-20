@@ -20,6 +20,7 @@ Electron + React + TypeScript. English and Japanese UI.
 - [x] M9 route research, plot and name reviews, ネームOK gate
 - [x] M10 hand-drawn round trip: scan/export import, clean-up to 600 dpi 1-bit, page reviews, provenance record
 - [x] M11 screentone on your drawing: regions, editor suggestions, native CLIP STUDIO tone layers (.clip), PSD, printed dots
+- [x] M12 lettering (写植), preflight, contest submission package
 
 Full plan in [docs/spec.md](docs/spec.md).
 
@@ -75,6 +76,17 @@ your toolset's tone sheets. Then:
 - **Print toned page**: real dots at your lpi under your ink, 1-bit, true size / fitted / tiled.
 
 How the .clip patch works is written up in `docs/research/clip-format.md`.
+
+**Lettering** (page editor): **Letter from the plan** places speech, thought, narration and sound
+effects from the chapter's dialogue, Japanese set vertically (縦書き, with 禁則 and vertical
+punctuation) and English horizontally; drag balloons on the page, edit text, size and tails.
+
+**Preflight** (Chapters) lists what an editor or printer would bounce: missing art, unapproved
+names, missing or overflowing lettering, ink beyond the bleed, a page count outside the target's
+rule, a near or past deadline, and AI rules mentioned by the target. **Build submission package**
+writes finished pages (your drawing + tone dots + lettering, 600 dpi 1-bit), a true-size PDF, a
+写植指定 sheet, an entry sheet to complete yourself, the preflight report and the provenance
+record, zipped under exports/.
 
 Some contests ban generative AI at any stage, including name and layout. Check each contest's
 rules: the provenance record documents the workflow, it doesn't make it eligible.

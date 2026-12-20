@@ -17,7 +17,9 @@ import {
 import { StagePanel, RealSize, useStageImages, currentOf } from "./StagePanel";
 import { Workflows } from "./Workflows";
 import { DrawingPanel, useDrawingPreview } from "./DrawingPanel";
+import { lettersSvg, type Letter } from "../../packages/core/letters";
 import { TonePanel } from "./TonePanel";
+import { LetterPanel } from "./LetterPanel";
 import { Templates } from "./Templates";
 import {
   stageNames,
@@ -82,7 +84,9 @@ function Sheet({
   pick,
   images = {},
   layers = {},
+  selectedLetter,
 }: {
+  selectedLetter?: string;
   p: Page;
   direction: "rtl" | "ltr";
   papers: Paper[];
@@ -188,6 +192,18 @@ function Sheet({
           </g>
         );
       })}
+      {!thumb && p.letters.length > 0 && (
+        <g
+          className="letters"
+          dangerouslySetInnerHTML={{
+            __html: lettersSvg(
+              p.letters as unknown as Letter[],
+              1,
+              selectedLetter,
+            ),
+          }}
+        />
+      )}
       {children}
     </svg>
   );
@@ -501,6 +517,12 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
   const [view, setView] = useState<"layout" | "drawing" | StageName>("layout"),
     [real, showReal] = useState(false),
     [printStage, setPrintStage] = useState<PrintStage>("frames"),
+    [letterSel, selectLetter] = useState<string | null>(null),
+    [dragLetter, setDragLetter] = useState<{
+      id: string;
+      x: number;
+      y: number;
+    } | null>(null),
     [batch, setBatch] = useState<StageName>("blue"),
     [dpi, setDpi] = useState<300 | 350 | 600>(350);
   // Every state refresh is a fresh copy; only reset the draft when the saved page really changed.
@@ -594,7 +616,51 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
   return (
     <div className="sceneEditor">
       <div className="sceneCanvas">
-        <div className="pageStage">
+        <div
+          className="pageStage"
+          onPointerDown={(e) => {
+            const g = (e.target as Element).closest("[data-letter]");
+            const svgEl = (e.currentTarget as HTMLElement).querySelector(
+              "svg.pageSheet",
+            ) as SVGSVGElement | null;
+            if (!g || !svgEl) return;
+            const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+              svgEl.getScreenCTM()!.inverse(),
+            );
+            const id = g.getAttribute("data-letter")!;
+            selectLetter(id);
+            setDragLetter({ id, x: pt.x, y: pt.y });
+            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+            e.stopPropagation();
+          }}
+          onPointerMove={(e) => {
+            if (!dragLetter) return;
+            const svgEl = (e.currentTarget as HTMLElement).querySelector(
+              "svg.pageSheet",
+            ) as SVGSVGElement | null;
+            if (!svgEl) return;
+            const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+              svgEl.getScreenCTM()!.inverse(),
+            );
+            const dx = pt.x - dragLetter.x,
+              dy = pt.y - dragLetter.y;
+            setDragLetter({ ...dragLetter, x: pt.x, y: pt.y });
+            write({
+              ...draft,
+              letters: (draft.letters as unknown as Letter[]).map((l) =>
+                l.id === dragLetter.id
+                  ? {
+                      ...l,
+                      x: l.x + dx,
+                      y: l.y + dy,
+                      tail: l.tail ? [l.tail[0] + dx, l.tail[1] + dy] : null,
+                    }
+                  : l,
+              ) as unknown as Page["letters"],
+            });
+          }}
+          onPointerUp={() => setDragLetter(null)}
+        >
           {view === "drawing" && drawingUrl ? (
             <img
               className="drawingView"
@@ -610,6 +676,7 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
               pick={(id) => select({ kind: "panel", id })}
               images={images}
               layers={layers}
+              selectedLetter={letterSel ?? undefined}
             >
               {L.handles.map((h) => (
                 <line
@@ -1028,6 +1095,16 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
           </button>
           <small>{t("drawAllHint")}</small>
         </fieldset>
+        <LetterPanel
+          s={s}
+          draft={draft}
+          write={write}
+          panels={L.panels}
+          frame={L.frame}
+          direction={direction}
+          selected={letterSel}
+          select={selectLetter}
+        />
         <DrawingPanel api={api} s={s} call={call} busy={busy} page={saved.id} />
         <TonePanel api={api} s={s} call={call} busy={busy} page={saved.id} />
         <fieldset className="toolGroup">

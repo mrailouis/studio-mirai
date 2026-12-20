@@ -87,6 +87,11 @@ export const page = z.object({
   insets: z.array(inset).max(8),
   assign: z.record(z.string(), assignment),
   created: z.string(),
+  // lettering (写植), see letters.ts; kept loose here to avoid an import cycle
+  letters: z
+    .array(z.looseObject({ id: z.string() }))
+    .max(300)
+    .default([]),
 });
 export type Page = z.infer<typeof page>;
 export const defaults = { border: 0.8, cols: 2.5, rows: 6 };

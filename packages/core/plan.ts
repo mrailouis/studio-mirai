@@ -73,6 +73,8 @@ export const chapter = z.object({
   job: z.uuid().nullable(),
   created: z.string(),
   reviews: z.array(storedReview).max(200).default([]),
+  // last contest package written for this chapter
+  lastPackage: z.string().max(1000).optional(),
 });
 export type Chapter = z.infer<typeof chapter>;
 export function chapterFrom(
