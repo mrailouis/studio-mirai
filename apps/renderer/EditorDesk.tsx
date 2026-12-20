@@ -125,9 +125,11 @@ function PitchCard({
       </div>
       <p className="logline">{p.logline}</p>
       <small>
-        {[t("demo_" + p.demographic), t("format_" + p.format), ...p.genres].join(
-          ", ",
-        )}
+        {[
+          t("demo_" + p.demographic),
+          t("format_" + p.format),
+          ...p.genres,
+        ].join(", ")}
       </small>
       <div className="scores">
         {(Object.keys(p.scores) as (keyof Pitch["scores"])[]).map((k) => (

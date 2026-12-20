@@ -72,7 +72,7 @@ try {
   await page.getByRole("tab", { name: "Pages", exact: true }).click();
   // toolset: copy a suggestion, tweak it, use it
   await click("Toolsets");
-  await page.getByText("No toolset chosen", { exact: false }).waitFor();
+  await page.getByText("No toolset selected", { exact: false }).waitFor();
   await page
     .locator(".workflowCard")
     .filter({ hasText: "Fineliner starter" })
@@ -175,7 +175,7 @@ try {
   );
   assert.equal(tiled.getPageCount(), 2);
   const map = await PDFDocument.load(
-    await readFile(await exported("Tool map + value key (PDF)", "tool-map")),
+    await readFile(await exported("Tool map and value key (PDF)", "tool-map")),
   );
   assert.equal(map.getPageCount(), 2);
   await page.getByLabel("PSD resolution").selectOption("300");

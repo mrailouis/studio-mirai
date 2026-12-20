@@ -39,7 +39,7 @@ try {
   await click("Save changes");
   await page.getByText("Saved", { exact: true }).waitFor();
   await click("Run test job");
-  await page.getByText(/Running( ·)? [1-9]/).waitFor();
+  await page.getByText(/Running [1-9]/).waitFor();
   await page.locator(".language").selectOption("ja");
   await page.getByText(/完了( ·)? 100%/).waitFor();
   assert.equal((await readdir(join(home, "未来 Test.mrai/jobs"))).length, 1);

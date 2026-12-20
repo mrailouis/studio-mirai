@@ -27,7 +27,11 @@ const REPO = "https://github.com/mrailouis/studio-mirai";
 function label(key: string, fallback: string) {
   const pick = (strings: object) =>
     (strings as Record<string, string | undefined>)[key];
-  return (locale === "ja" ? pick(jaStrings) : undefined) ?? pick(enStrings) ?? fallback;
+  return (
+    (locale === "ja" ? pick(jaStrings) : undefined) ??
+    pick(enStrings) ??
+    fallback
+  );
 }
 /** Application menu. UI actions go to the renderer as `menu` messages. */
 function buildMenu(win: BrowserWindow) {
@@ -51,14 +55,20 @@ function buildMenu(win: BrowserWindow) {
           {
             label: app.name,
             submenu: [
-              { role: "about", label: label("menuAbout", "About Studio Mirai") },
+              {
+                role: "about",
+                label: label("menuAbout", "About Studio Mirai"),
+              },
               { type: "separator" },
               settings,
               { type: "separator" },
               { role: "services", label: label("menuServices", "Services") },
               { type: "separator" },
               { role: "hide", label: label("menuHide", "Hide Studio Mirai") },
-              { role: "hideOthers", label: label("menuHideOthers", "Hide Others") },
+              {
+                role: "hideOthers",
+                label: label("menuHideOthers", "Hide Others"),
+              },
               { role: "unhide", label: label("menuShowAll", "Show All") },
               { type: "separator" },
               { role: "quit", label: label("menuQuit", "Quit Studio Mirai") },
@@ -104,7 +114,12 @@ function buildMenu(win: BrowserWindow) {
         { role: "paste", label: label("menuPaste", "Paste") },
         { role: "selectAll", label: label("menuSelectAll", "Select All") },
         // Windows and Linux keep preferences under Edit, as Adobe apps do
-        ...(mac ? [] : ([{ type: "separator" }, settings] satisfies MenuItemConstructorOptions[])),
+        ...(mac
+          ? []
+          : ([
+              { type: "separator" },
+              settings,
+            ] satisfies MenuItemConstructorOptions[])),
       ],
     },
     {
@@ -119,7 +134,10 @@ function buildMenu(win: BrowserWindow) {
         { role: "zoomOut", label: label("menuZoomOut", "Zoom Out") },
         { role: "resetZoom", label: label("menuActualSize", "Actual Size") },
         { type: "separator" },
-        { role: "togglefullscreen", label: label("menuFullScreen", "Toggle Full Screen") },
+        {
+          role: "togglefullscreen",
+          label: label("menuFullScreen", "Toggle Full Screen"),
+        },
         ...(app.isPackaged
           ? []
           : ([
@@ -137,7 +155,10 @@ function buildMenu(win: BrowserWindow) {
         ...(mac
           ? ([
               { type: "separator" },
-              { role: "front", label: label("menuFront", "Bring All to Front") },
+              {
+                role: "front",
+                label: label("menuFront", "Bring All to Front"),
+              },
             ] satisfies MenuItemConstructorOptions[])
           : []),
       ],
@@ -152,7 +173,10 @@ function buildMenu(win: BrowserWindow) {
         },
         { type: "separator" },
         { label: label("termsOfUse", "Terms of Use"), click: send("terms") },
-        { label: label("privacyPolicy", "Privacy Policy"), click: send("privacy") },
+        {
+          label: label("privacyPolicy", "Privacy Policy"),
+          click: send("privacy"),
+        },
       ],
     },
   ];

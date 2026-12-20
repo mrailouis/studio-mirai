@@ -771,7 +771,8 @@ export function Chapters(props: Props & { mode?: ChapterMode }) {
                     {s.preflight.findings.map((f, i) => (
                       <li key={i} className={f.severity}>
                         <strong>
-                          <Sev s={f.severity} /> {f.page ? "p." + f.page + ": " : ""}
+                          <Sev s={f.severity} />{" "}
+                          {f.page ? "p." + f.page + ": " : ""}
                           {t("pf_" + f.code)}
                         </strong>
                         {f.detail && <span>{f.detail}</span>}

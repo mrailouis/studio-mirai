@@ -32,7 +32,7 @@ try {
   await page.locator("input").fill("Proof 未来");
   await click("Create project");
   await click("Run test job");
-  await page.getByText(/Running · [1-9]/).waitFor();
+  await page.getByText(/Running [1-9]/).waitFor();
   await click("Cancel");
   await click("Retry");
   await page.getByText("Complete · 100%").waitFor();

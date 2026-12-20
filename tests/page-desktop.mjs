@@ -145,7 +145,7 @@ try {
     .locator(".templatesDesk")
     .getByLabel("Paper")
     .selectOption("jp-a4-manuscript");
-  await page.getByLabel("Artist (prefill)").fill("mrai");
+  await page.getByLabel("Artist", { exact: true }).fill("mrai");
   await click("Select all");
   await click("Print 7 templates (PDF)");
   await page

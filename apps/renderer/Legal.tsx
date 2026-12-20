@@ -50,7 +50,7 @@ export function Legal({
           <Markdown
             text={(doc === "terms" ? terms : privacy).replace(
               /^\|.*\|$/gm,
-              (row) => row.replace(/\|/g, " · ").replace(/^ · | · $/g, ""),
+              (row) => row.replace(/^\||\|$/g, "").replace(/\|/g, ", "),
             )}
           />
         </div>

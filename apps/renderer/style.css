@@ -505,7 +505,15 @@ button:not(.icon):not(.primary) > svg.lucide {
 button:not(.icon):not(.primary):hover:not(:disabled) > svg.lucide {
   color: var(--text);
 }
-:is(.toolGroup, .sceneBar, .stageTabs, .chapterPage .actions, .poseList, .realBar) svg.lucide {
+:is(
+    .toolGroup,
+    .sceneBar,
+    .stageTabs,
+    .chapterPage .actions,
+    .poseList,
+    .realBar
+  )
+  svg.lucide {
   width: 14px;
   height: 14px;
 }

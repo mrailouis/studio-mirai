@@ -304,7 +304,10 @@ try {
     "Aoi waits on the roof for the senior who lent her an umbrella.",
   );
   await click("Draft world and cast");
-  await story.locator("li.major").filter({ hasText: "No antagonist" }).waitFor();
+  await story
+    .locator("li.major")
+    .filter({ hasText: "No antagonist" })
+    .waitFor();
   await proceed("Target magazine").click();
   await heading("3. Target magazine");
   let p = await project();

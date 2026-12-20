@@ -268,7 +268,10 @@ try {
   await click("Send");
   await story.locator(".msg.editor").first().waitFor();
   await click("Draft world and cast");
-  await story.locator("li.major").filter({ hasText: "No antagonist" }).waitFor();
+  await story
+    .locator("li.major")
+    .filter({ hasText: "No antagonist" })
+    .waitFor();
   await click("Use this world and cast");
   await story.locator(".castBlock").filter({ hasText: "Aoi" }).waitFor();
   await story.getByLabel("Tone", { exact: true }).fill("quiet, melancholy");
@@ -329,7 +332,8 @@ try {
   await click("Review plot");
   await story
     .locator(".chapterView > .review")
-    .locator("li.major").filter({ hasText: "p.1: Hook too late" })
+    .locator("li.major")
+    .filter({ hasText: "p.1: Hook too late" })
     .waitFor();
   await story
     .locator(".chapterPage")

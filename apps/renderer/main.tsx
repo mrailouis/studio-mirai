@@ -92,7 +92,10 @@ function newer(previous: Job | undefined, incoming: Job) {
 const workspaces = ["planning", "scenes", "pages", "notes"] as const;
 /** Project folder name without the .mrai suffix. */
 const folderName = (folder: string) =>
-  folder.split(/[\\/]/).pop()?.replace(/\.mrai$/, "") ?? folder;
+  folder
+    .split(/[\\/]/)
+    .pop()
+    ?.replace(/\.mrai$/, "") ?? folder;
 type Workspace = (typeof workspaces)[number];
 function App() {
   const [s, set] = useState<State>({
@@ -269,8 +272,7 @@ function App() {
       return;
     }
     if (action === "settings") return openSettings();
-    if (action === "terms" || action === "privacy")
-      return openSettings(action);
+    if (action === "terms" || action === "privacy") return openSettings(action);
     if (busy) return;
     if (action === "new") newProject();
     else if (action === "open" && (!dirty || confirm(t("discard"))))
@@ -517,7 +519,7 @@ function App() {
                                   : t(j.scene ? "scenes" : "proof")}
                         </strong>
                         <span role="status">
-                          {t(j.status)} · {j.progress}%
+                          {t(j.status)} {j.progress}%
                         </span>
                       </div>
                       <progress
@@ -653,14 +655,14 @@ function App() {
             return (
               <article key={k}>
                 <strong>
-                  {t(k)} · {t(k === "codex" ? "draw" : "plan")}
+                  {t(k)} <small>{t(k === "codex" ? "draw" : "plan")}</small>
                 </strong>
                 <p>
                   {busy
                     ? t("checking")
                     : d?.version
                       ? d.version +
-                        " · " +
+                        ", " +
                         t(
                           d.signedIn === undefined
                             ? "unknown"
@@ -678,7 +680,7 @@ function App() {
                         .filter((w) => w !== null)
                         .map(
                           (w) =>
-                            `${Math.round(w.usedPercent)}% ${t("usageUsed")}${w.resetsAt ? " · " + t("usageResets") + " " + new Date(w.resetsAt * 1000).toLocaleString() : ""}`,
+                            `${Math.round(w.usedPercent)}% ${t("usageUsed")}${w.resetsAt ? ", " + t("usageResets") + " " + new Date(w.resetsAt * 1000).toLocaleString() : ""}`,
                         )
                         .join(" / ")}
                     </p>
