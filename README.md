@@ -15,6 +15,7 @@ Electron + React + TypeScript. English and Japanese UI.
 - [x] M4 export: tiled true-size PDF, tool map + value key, layered PSD, Japanese text in PDFs
 - [x] M5 studio identity and printed templates
 - [x] M6 story planning: bible, cast, poses, Claude chapter planner, name thumbnails, board
+- [x] M7 editor agent: concept chat with live market search, 企画書 with scores and ranked risks, reference library
 
 Full plan in [docs/spec.md](docs/spec.md).
 
@@ -73,6 +74,20 @@ printer's paper or at true size. Digital screentone is planned for later.
 - **Layered PSD** at 300, 350 or 600 dpi with real physical size set. Layers: paper, blue lines,
   pencils, ink (black on transparent), an empty tone layer, panel borders, guides. Opens in Clip
   Studio Paint (it reads it as B4) and Photoshop.
+
+## Editor (企画)
+
+The **Editor** tab is a conversation with an AI manga editor (the Claude CLI, allowed only web
+search). Tell it what you want to make; it asks questions, searches the current market, names
+existing manga that are close, and is deliberately blunt: a line on what works, then most of the
+reply on what could fail, ranked fatal / major / minor, each with a fix. It's aimed at commercial
+magazine and contest submission.
+
+**Draft 企画書** turns the conversation into a pitch: logline, format, demographic, target
+magazines and contests with page counts, close titles, ranked risks, strengths and 1–10 scores
+(5 is an average submission), with a verdict. **Scan the market** fills a reference library of
+similar published manga from AniList (metadata only, no pages). **Use this 企画書** copies the
+premise, themes and tone into the story bible.
 
 ## Story and planning
 

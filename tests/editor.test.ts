@@ -10,7 +10,7 @@ import {
   libraryMerge,
   type Pitch,
 } from "../packages/core/editor";
-import { Editor, anilist } from "../packages/jobs/editor";
+import { Editor, anilist, resetAnilistCache } from "../packages/jobs/editor";
 import { Runner } from "../packages/jobs/runner";
 const roots: string[] = [];
 afterEach(async () => {
@@ -143,11 +143,13 @@ test("anilist mapping keeps metadata only and survives errors", async () => {
       }),
     );
   }) as unknown as typeof fetch;
+  resetAnilistCache();
   const refs = await anilist(
     { genres: ["Romance"], tags: ["School"], searches: ["broken", "umbrella"] },
     fake,
   );
-  expect(refs).toHaveLength(2);
+  // found by tag and by title: one entry, ranked as a named title
+  expect(refs).toHaveLength(1);
   expect(refs[0]).toMatchObject({
     id: "anilist-7",
     title: "Kimi ni Todoke: From Me to You",
@@ -155,6 +157,7 @@ test("anilist mapping keeps metadata only and survives errors", async () => {
     tags: ["School"],
     summary: "Sawako is misunderstood.",
   });
+  expect(refs[0].via).toMatch(/tag: School; title: umbrella/);
 });
 test("editor jobs: chat streams and resumes, pitch and scan land", async () => {
   const root = await mkdtemp(join(tmpdir(), "editor "));
@@ -232,6 +235,7 @@ test("editor jobs: chat streams and resumes, pitch and scan land", async () => {
         },
       }),
     )) as unknown as typeof fetch;
+  resetAnilistCache();
   await ed.scan("concept", "brief", runner, "", ask, fake);
   await runner.tail;
   expect((await ed.library()).map((r) => r.id)).toEqual(["anilist-1"]);

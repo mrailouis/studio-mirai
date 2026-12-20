@@ -18,14 +18,19 @@ import type { Runner, Task } from "./runner.ts";
 import { runClaude } from "./claude.ts";
 type Ask = typeof runClaude;
 const WEB = ["WebSearch", "WebFetch"];
-/** AniList public GraphQL: manga metadata only (titles, genres, tags, popularity). */
+let tagNames: Promise<Set<string>> | null = null;
+/**
+ * AniList public GraphQL: manga metadata only (titles, genres, tags, popularity).
+ * Each tag is queried on its own (AniList ANDs a tag list), titles are searched by name,
+ * and results are ranked by how many of the concept's genres and tags they share.
+ */
 export async function anilist(
   q: { genres: string[]; tags: string[]; searches: string[] },
   get: typeof fetch = fetch,
 ) {
   const fields =
     "id title{romaji english native} format startDate{year} genres tags{name rank} popularity meanScore siteUrl description(asHtml:false)";
-  const run = async (query: string, variables: object, via: string) => {
+  const post = async (query: string, variables: object) => {
     try {
       const res = await get("https://graphql.anilist.co", {
         method: "POST",
@@ -36,58 +41,99 @@ export async function anilist(
         body: JSON.stringify({ query, variables }),
         signal: AbortSignal.timeout(15000),
       });
-      if (!res.ok) return [];
-      const data = (await res.json()) as {
-        data?: { Page?: { media?: any[] } };
-      };
-      return (data.data?.Page?.media ?? []).map((m): Reference =>
-        reference.parse({
-          id: "anilist-" + m.id,
-          source: "anilist",
-          title: m.title.english || m.title.romaji,
-          native: m.title.native ?? undefined,
-          format: m.format ?? undefined,
-          year: m.startDate?.year ?? null,
-          genres: (m.genres ?? []).slice(0, 20),
-          tags: (m.tags ?? [])
-            .filter((t: { rank: number }) => t.rank >= 60)
-            .map((t: { name: string }) => t.name)
-            .slice(0, 30),
-          popularity: m.popularity ?? null,
-          score: m.meanScore ?? null,
-          url: m.siteUrl,
-          summary: String(m.description ?? "")
-            .replace(/<[^>]+>/g, "")
-            .replace(/\s+/g, " ")
-            .slice(0, 1200),
-          via,
-        }),
-      );
+      if (!res.ok) return null;
+      return (await res.json()) as { data?: any };
     } catch {
-      return [];
+      return null;
     }
   };
-  const out: Reference[] = [];
-  if (q.genres.length || q.tags.length)
-    out.push(
-      ...(await run(
-        `query($g:[String],$t:[String]){Page(perPage:12){media(type:MANGA,genre_in:$g,tag_in:$t,sort:POPULARITY_DESC){${fields}}}}`,
-        {
-          g: q.genres.length ? q.genres : undefined,
-          t: q.tags.length ? q.tags : undefined,
-        },
-        [...q.genres, ...q.tags].join(", "),
-      )),
+  tagNames ??= post("{MediaTagCollection{name}}", {}).then(
+    (d) =>
+      new Set<string>(
+        (d?.data?.MediaTagCollection ?? []).map(
+          (t: { name: string }) => t.name,
+        ),
+      ),
+  );
+  const known = await tagNames;
+  const lower = new Map([...known].map((n) => [n.toLowerCase(), n]));
+  // keep only real AniList tags (case-insensitive); if the list didn't load, try them as given
+  const tags = known.size
+    ? q.tags
+        .map((t) => lower.get(t.toLowerCase()))
+        .filter((t): t is string => !!t)
+    : q.tags;
+  const map = (m: any, via: string): Reference =>
+    reference.parse({
+      id: "anilist-" + m.id,
+      source: "anilist",
+      title: m.title.english || m.title.romaji,
+      native: m.title.native ?? undefined,
+      format: m.format ?? undefined,
+      year: m.startDate?.year ?? null,
+      genres: (m.genres ?? []).slice(0, 20),
+      tags: (m.tags ?? [])
+        .filter((t: { rank: number }) => t.rank >= 40)
+        .map((t: { name: string }) => t.name)
+        .slice(0, 30),
+      popularity: m.popularity ?? null,
+      score: m.meanScore ?? null,
+      url: m.siteUrl,
+      summary: String(m.description ?? "")
+        .replace(/<[^>]+>/g, "")
+        .replace(/\s+/g, " ")
+        .slice(0, 1200),
+      via,
+    });
+  const found = new Map<string, { ref: Reference; named: boolean }>();
+  const add = (list: any[] | undefined, via: string, named = false) => {
+    for (const m of list ?? []) {
+      const r = map(m, via);
+      const had = found.get(r.id);
+      found.set(r.id, {
+        ref: had ? { ...had.ref, via: had.ref.via + "; " + via } : r,
+        named: named || !!had?.named,
+      });
+    }
+  };
+  const genre = q.genres.slice(0, 1);
+  for (const t of tags.slice(0, 6)) {
+    const d = await post(
+      `query($t:[String],$g:[String]){Page(perPage:10){media(type:MANGA,tag_in:$t,genre_in:$g,sort:POPULARITY_DESC){${fields}}}}`,
+      { t: [t], g: genre.length ? genre : undefined },
     );
-  for (const s of q.searches)
-    out.push(
-      ...(await run(
-        `query($s:String){Page(perPage:5){media(type:MANGA,search:$s,sort:SEARCH_MATCH){${fields}}}}`,
-        { s },
-        "search: " + s,
-      )),
+    add(d?.data?.Page?.media, "tag: " + t);
+  }
+  if (!tags.length && q.genres.length) {
+    const d = await post(
+      `query($g:[String]){Page(perPage:12){media(type:MANGA,genre_in:$g,sort:POPULARITY_DESC){${fields}}}}`,
+      { g: q.genres.slice(0, 2) },
     );
-  return out;
+    add(d?.data?.Page?.media, "genres: " + q.genres.slice(0, 2).join(", "));
+  }
+  for (const s of q.searches.slice(0, 6)) {
+    const d = await post(
+      `query($s:String){Page(perPage:3){media(type:MANGA,search:$s,sort:SEARCH_MATCH){${fields}}}}`,
+      { s },
+    );
+    add(d?.data?.Page?.media, "title: " + s, true);
+  }
+  const overlap = (r: Reference) =>
+    r.genres.filter((g) => q.genres.includes(g)).length +
+    r.tags.filter((t) => tags.includes(t)).length;
+  return [...found.values()]
+    .sort(
+      (a, b) =>
+        Number(b.named) - Number(a.named) ||
+        overlap(b.ref) - overlap(a.ref) ||
+        (b.ref.popularity ?? 0) - (a.ref.popularity ?? 0),
+    )
+    .slice(0, 30)
+    .map((x) => x.ref);
+}
+/** For tests: forget the cached tag list. */
+export function resetAnilistCache() {
+  tagNames = null;
 }
 export class Editor {
   constructor(private root: string) {}

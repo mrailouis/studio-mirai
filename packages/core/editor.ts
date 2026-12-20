@@ -124,7 +124,7 @@ export const anilistGenres = [
 export const scanQuery = z.object({
   genres: z.array(z.enum(anilistGenres as [string, ...string[]])).max(4),
   tags: z.array(z.string().max(40)).max(6),
-  searches: z.array(z.string().max(60)).max(4),
+  searches: z.array(z.string().max(80)).max(6),
 });
 export const scanJsonSchema = () =>
   z.toJSONSchema(scanQuery, { target: "draft-7" });
@@ -206,7 +206,7 @@ export function editorBrief(o: {
 export const pitchRequest =
   "Draft the 企画書 (pitch) for this concept from our conversation so far, as the structured result. Use web search if you need to confirm comparables. Be strict: scores out of 10 where 5 is an average submission; list every risk you raised, ranked; the verdict is 'not-ready' unless there is no fatal or major risk left.";
 export const scanRequest =
-  "From the concept discussed so far, choose AniList genres (from the allowed list), up to 6 AniList tags (e.g. 'School', 'Time Skip', 'Female Protagonist', 'Revenge', 'Isekai') and up to 4 short title-search phrases that would find the closest existing manga. Return only the structured result.";
+  "From the concept discussed so far, choose up to 4 AniList genres (from the allowed list, most important first), up to 6 AniList tags (exact AniList names such as 'School', 'Football', 'Time Manipulation', 'Female Protagonist', 'Revenge', 'Isekai') and, in searches, up to 6 titles of existing published manga that are closest to this concept (their usual English or romaji titles, which will be looked up by name). Return only the structured result.";
 export function libraryMerge(have: Reference[], found: Reference[]) {
   const byId = new Map(have.map((r) => [r.id, r]));
   for (const r of found) if (!byId.has(r.id)) byId.set(r.id, r);
