@@ -71,15 +71,19 @@ export class Pages {
     await atomic(this.file(value.id), JSON.stringify(value, null, 2));
     this.all = this.all.map((p) => (p.id === value.id ? value : p));
   }
+  /** Page number in creation order, for export names. */
+  number(p: Page) {
+    return String(this.all.length - this.all.indexOf(p)).padStart(2, "0");
+  }
   async remove(id: string) {
     this.get(id);
     await rm(this.file(id));
     this.all = this.all.filter((p) => p.id !== id);
   }
-  private async write(name: string, bytes: Uint8Array) {
+  async write(name: string, bytes: Uint8Array, ext = ".pdf") {
     await mkdir(this.exports, { recursive: true });
     const stamp = new Date().toISOString().replace(/[-:.Z]/g, "");
-    const path = join(this.exports, name + "-" + stamp + ".pdf");
+    const path = join(this.exports, name + "-" + stamp + ext);
     await writeFile(path, bytes, { flag: "wx" });
     return path;
   }
@@ -87,7 +91,7 @@ export class Pages {
     id: string,
     direction: "rtl" | "ltr",
     papers: Paper[],
-    mode: "true" | "fit",
+    mode: "true" | "fit" | "tiled",
     target: string,
     correction: number,
     margin = 5,
@@ -98,13 +102,24 @@ export class Pages {
     const m: PrintMode =
       mode === "fit"
         ? { kind: "fit", target: findPaper(target, papers), margin, correction }
-        : { kind: "true", correction };
-    const index = this.all.length - this.all.indexOf(p);
+        : mode === "tiled"
+          ? {
+              kind: "tiled",
+              target: findPaper(target, papers),
+              margin,
+              correction,
+            }
+          : { kind: "true", correction };
+    const index = this.number(p);
     return this.write(
       "page-" +
-        String(index).padStart(2, "0") +
+        index +
         "-" +
-        (mode === "fit" ? "fit-" + target : "true-size") +
+        (mode === "fit"
+          ? "fit-" + target
+          : mode === "tiled"
+            ? "tiled-" + target
+            : "true-size") +
         (stage === "frames" ? "" : "-" + stage),
       await printPage(p, direction, papers, m, stage, images),
     );

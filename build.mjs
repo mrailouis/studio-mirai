@@ -12,3 +12,9 @@ await build({
 await (
   await import("node:fs/promises")
 ).copyFile("packages/imaging/models/u2netp.onnx", "dist/u2netp.onnx");
+await (
+  await import("node:fs/promises")
+).copyFile(
+  "packages/export/fonts/MPLUS1p-Regular.ttf",
+  "dist/MPLUS1p-Regular.ttf",
+);

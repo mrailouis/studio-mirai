@@ -497,7 +497,8 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
   const [view, setView] = useState<"layout" | StageName>("layout"),
     [real, showReal] = useState(false),
     [printStage, setPrintStage] = useState<PrintStage>("frames"),
-    [batch, setBatch] = useState<StageName>("blue");
+    [batch, setBatch] = useState<StageName>("blue"),
+    [dpi, setDpi] = useState<300 | 350 | 600>(350);
   // Every state refresh is a fresh copy; only reset the draft when the saved page really changed.
   const savedKey = JSON.stringify(saved);
   useEffect(() => write(saved), [savedKey]);
@@ -1057,13 +1058,63 @@ function Editor({ saved, api, s, call, busy }: Props & { saved: Page }) {
               <Printer />
               {t("printTrue")}
             </button>
+            <button
+              disabled={dirty || busy}
+              onClick={() =>
+                call({
+                  type: "pagePrint",
+                  id: saved.id,
+                  mode: "tiled",
+                  target: s.settings.printer.paper,
+                  stage: printStage,
+                })
+              }
+            >
+              <Printer />
+              {t("printTiled", {
+                paper: t("paper_" + s.settings.printer.paper),
+              })}
+            </button>
           </div>
         </fieldset>
         <fieldset className="toolGroup">
-          <legend>{t("digitalTitle")}</legend>
-          <button disabled title={t("comingM4")}>
-            {t("exportPsd")} <em>{t("later")}</em>
+          <legend>{t("exportTitle")}</legend>
+          <label>
+            {t("psdDpi")}
+            <select
+              value={dpi}
+              onChange={(e) =>
+                setDpi(Number(e.target.value) as 300 | 350 | 600)
+              }
+            >
+              {[300, 350, 600].map((d) => (
+                <option key={d} value={d}>
+                  {d} dpi
+                </option>
+              ))}
+            </select>
+          </label>
+          {dpi === 600 && <small>{t("dpi600Hint")}</small>}
+          <button
+            disabled={dirty || busy || draft.spread}
+            onClick={() =>
+              call({ type: "pageExport", id: saved.id, kind: "psd", dpi })
+            }
+          >
+            {t("exportPsdNow")}
           </button>
+          <small>{t("psdHint")}</small>
+          <button
+            disabled={dirty || busy}
+            onClick={() =>
+              call({ type: "pageExport", id: saved.id, kind: "toolmap", dpi })
+            }
+          >
+            {t("exportToolMap")}
+          </button>
+        </fieldset>
+        <fieldset className="toolGroup">
+          <legend>{t("digitalTitle")}</legend>
           <button disabled title={t("comingLater")}>
             {t("digitalTone")} <em>{t("later")}</em>
           </button>

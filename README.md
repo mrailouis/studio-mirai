@@ -12,7 +12,7 @@ Electron + React + TypeScript. English and Japanese UI.
 - [x] M1 scene builder (composite, edits, version tree, compare, approve)
 - [x] M2 paper presets, page layouts, panel editor, true-size and scaled PDF print, calibration
 - [x] M3 toolsets, blue / pencil / ink stages, alignment, real-size view, stage printing
-- [ ] M4 export (tiled PDF, PSD for Clip Studio)
+- [x] M4 export: tiled true-size PDF, tool map + value key, layered PSD, Japanese text in PDFs
 - [ ] M5 printed templates (slates, timesheets, character sheets)
 
 Full plan in [docs/spec.md](docs/spec.md).
@@ -59,7 +59,19 @@ so they line up exactly. Pins and notes let you ask for edits; every version is 
 **Show on page** puts any stage into the panels. **Real size** shows the page at its physical
 size on screen (calibrate once with a bank card). **Print** does frames, blue, pencils, ink or a
 light-blue transfer sheet you can ink straight over without a lightbox, either fitted to your
-printer's paper or at true size. Layered PSD export and digital screentone are planned for later.
+printer's paper or at true size. Digital screentone is planned for later.
+
+## Export
+
+- **True size, tiled**: B4 at 1:1 split across your printer's sheets (two landscape A4s) with
+  registration crosses in the overlap and a dashed trim line. Trim, line up the crosses, tape.
+- **Tool map + value key**: the ink coloured by which tool should do it (solid blacks, bold
+  contours, faces/hair/fine detail, background), worked out from stroke width and figure vs
+  background. A second page lists your tools, a value key (greys, tone samples or hatching
+  densities) and the order of work, in English and Japanese.
+- **Layered PSD** at 300, 350 or 600 dpi with real physical size set. Layers: paper, blue lines,
+  pencils, ink (black on transparent), an empty tone layer, panel borders, guides. Opens in Clip
+  Studio Paint (it reads it as B4) and Photoshop.
 
 ## Projects
 
@@ -68,7 +80,8 @@ images are never overwritten; every edit is a new version.
 
 ## Credits
 
-Subject cutout uses U²-Net (small), Apache 2.0, see `packages/imaging/models/`.
+Subject cutout uses U²-Net (small), Apache 2.0, see `packages/imaging/models/`. PDF labels use
+M PLUS 1p by The M+ Project Authors, SIL Open Font License 1.1, see `packages/export/fonts/`.
 
 ## License
 

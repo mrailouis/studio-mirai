@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import sharp from "sharp";
 import { PDFDocument, PDFName } from "pdf-lib";
+import { readPsd } from "ag-psd";
 const home = await mkdtemp(join(tmpdir(), "mrai stage "));
 const art = join(home, "drawing.png");
 await sharp(
@@ -145,6 +146,49 @@ try {
       what + " PDF has panel images",
     );
   }
+  // M4 exports: tiled true size, tool map, layered PSD
+  const exported = async (button, part) => {
+    await click(button);
+    await page.locator(".exported code").filter({ hasText: part }).waitFor();
+    return page.locator(".exported code").innerText();
+  };
+  const tiled = await PDFDocument.load(
+    await readFile(
+      await exported(
+        "True size on ISO A4 plain sheets (tiled)",
+        "tiled-iso-a4",
+      ),
+    ),
+  );
+  assert.equal(tiled.getPageCount(), 2);
+  const map = await PDFDocument.load(
+    await readFile(await exported("Tool map + value key (PDF)", "tool-map")),
+  );
+  assert.equal(map.getPageCount(), 2);
+  await page.getByLabel("PSD resolution").selectOption("300");
+  const psd = readPsd(
+    await readFile(
+      await exported("Layered PSD (Clip Studio / Photoshop)", ".psd"),
+    ),
+    {
+      skipLayerImageData: true,
+      skipCompositeImageData: true,
+      skipThumbnail: true,
+    },
+  );
+  assert.deepEqual(
+    psd.children.map((l) => l.name),
+    [
+      "用紙 Paper",
+      "青線 Blue lines",
+      "下描き Pencils",
+      "ペン入れ Ink",
+      "トーン Tone",
+      "枠線 Panel borders",
+      "ガイド Guides (non-photo blue)",
+    ],
+  );
+  assert.equal(psd.imageResources.resolutionInfo.horizontalResolution, 300);
   // the ink prompt followed the toolset
   const jobs = join(home, "未来 Test.mrai", "jobs");
   const prompts = await Promise.all(

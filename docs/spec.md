@@ -1,6 +1,6 @@
 # Studio Mirai · スタジオ未来 — Product & Technical Spec
 
-> Status: draft. M0–M3 are built.
+> Status: draft. M0–M4 are built.
 > Sister project with reusable patterns: `../character-studio/` (see its `CONTEXT.md`).
 > 未来 (*mirai*, "future") is the studio's Japanese name and seal.
 

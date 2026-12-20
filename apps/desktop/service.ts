@@ -14,6 +14,15 @@ import { generation } from "../../packages/core/scene.ts";
 import { Scenes } from "../../packages/jobs/scenes.ts";
 import { Pages } from "../../packages/jobs/pages.ts";
 import { Stages, printImages } from "../../packages/jobs/stages.ts";
+import { setFont, toolMap } from "../../packages/export/pdf.ts";
+import { buildPsd } from "../../packages/export/psd.ts";
+import { classify } from "../../packages/imaging/toolmap.ts";
+import { segment } from "../../packages/imaging/segment.ts";
+import { layout, bbox } from "../../packages/core/layout.ts";
+import { findPaper } from "../../packages/core/paper.ts";
+import { stageNames } from "../../packages/core/stages.ts";
+import { dirname } from "node:path";
+import sharp from "sharp";
 import { findProfile } from "../../packages/core/materials.ts";
 import { stageRequest } from "../../packages/core/stages.ts";
 import { presets } from "../../packages/core/paper.ts";
@@ -51,6 +60,17 @@ export function service(
     try {
       if (!loaded) {
         await mkdir(home, { recursive: true });
+        // Japanese-capable PDF labels: next to the bundled model, or in the source tree.
+        for (const f of [
+          join(dirname(modelPath), "MPLUS1p-Regular.ttf"),
+          join(process.cwd(), "packages/export/fonts/MPLUS1p-Regular.ttf"),
+        ]) {
+          const bytes = await readFile(f).catch(() => null);
+          if (bytes) {
+            setFont(bytes);
+            break;
+          }
+        }
         try {
           s.settings = settings.parse(JSON.parse(await readFile(file, "utf8")));
         } catch (e) {
@@ -117,6 +137,7 @@ export function service(
         r.type === "pageSave" ||
         r.type === "pageDelete" ||
         r.type === "pagePrint" ||
+        r.type === "pageExport" ||
         r.type === "paperSave" ||
         r.type === "paperDelete" ||
         r.type === "testPrint"
@@ -158,6 +179,64 @@ export function service(
                   profileNow()?.shading ?? null,
                 ),
           );
+        } else if (r.type === "pageExport") {
+          if (!stages) return { ...s, error: "invalid" };
+          const pg = pages.get(r.id);
+          const L = layout(pg, s.project.direction, papers);
+          if (r.kind === "psd") {
+            const imgs: Partial<
+              Record<(typeof stageNames)[number], Record<string, Buffer>>
+            > = {};
+            for (const st of stageNames)
+              for (const x of L.panels) {
+                const v = await stages.current(pg.id, x.id, st);
+                if (v)
+                  (imgs[st] ??= {})[x.id] = await readFile(
+                    stages.image(pg.id, v.id),
+                  );
+              }
+            s.exported = await pages.write(
+              "page-" + pages.number(pg) + "-layers-" + r.dpi + "dpi",
+              await buildPsd({
+                page: pg,
+                direction: s.project.direction,
+                papers,
+                dpi: r.dpi,
+                stages: imgs,
+              }),
+              ".psd",
+            );
+          } else {
+            const coloured: Record<string, Uint8Array> = {};
+            for (const x of L.panels) {
+              const v = await stages.current(pg.id, x.id, "ink");
+              if (!v) continue;
+              const path = stages.image(pg.id, v.id);
+              const meta = await sharp(path).metadata();
+              const cut = await segment(path, modelPath).catch(() => null);
+              const mask = cut
+                ? await sharp(cut).extractChannel(3).png().toBuffer()
+                : null;
+              coloured[x.id] = (
+                await classify(
+                  await readFile(path),
+                  mask,
+                  meta.width! / bbox(x.poly).w,
+                )
+              ).png;
+            }
+            s.exported = await pages.write(
+              "page-" + pages.number(pg) + "-tool-map",
+              await toolMap(
+                pg,
+                s.project.direction,
+                papers,
+                coloured,
+                profileNow(),
+                findPaper(s.settings.printer.paper, papers),
+              ),
+            );
+          }
         } else if (r.type === "testPrint") {
           s.exported = await pages.test(
             s.settings.printer.paper,

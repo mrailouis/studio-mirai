@@ -98,12 +98,16 @@ else
         worker.postMessage({ id, input, folder });
       });
       // Open freshly written print PDFs in the system viewer.
-      if (
-        result?.exported &&
-        !test &&
-        (input.type === "pagePrint" || input.type === "testPrint")
-      )
-        void shell.openPath(result.exported);
+      if (result?.exported && !test) {
+        if (input.type === "pagePrint" || input.type === "testPrint")
+          void shell.openPath(result.exported);
+        else if (input.type === "pageExport") {
+          // PDFs open in the viewer; large PSDs are shown in Finder to open in CSP/Photoshop
+          if (result.exported.endsWith(".pdf"))
+            void shell.openPath(result.exported);
+          else shell.showItemInFolder(result.exported);
+        }
+      }
       return result;
     });
     win.loadFile(join(__dirname, "ui/index.html"));

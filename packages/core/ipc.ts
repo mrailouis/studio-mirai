@@ -49,11 +49,17 @@ export const request = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("pagePrint"),
     id: z.uuid(),
-    mode: z.enum(["true", "fit"]),
+    mode: z.enum(["true", "fit", "tiled"]),
     target: paperId,
     stage: z.enum(printStages).default("frames"),
   }),
   stageRequest,
+  z.object({
+    type: z.literal("pageExport"),
+    id: z.uuid(),
+    kind: z.enum(["psd", "toolmap"]),
+    dpi: z.union([z.literal(300), z.literal(350), z.literal(600)]).default(350),
+  }),
   z.object({
     type: z.literal("stageApprove"),
     page: z.uuid(),

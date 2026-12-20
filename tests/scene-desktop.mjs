@@ -55,13 +55,11 @@ try {
     .png()
     .toBuffer();
   for (const field of ["subject", "background"])
-    await page
-      .locator("input[name=" + field + "]")
-      .setInputFiles({
-        name: "fixture.png",
-        mimeType: "image/png",
-        buffer: image,
-      });
+    await page.locator("input[name=" + field + "]").setInputFiles({
+      name: "fixture.png",
+      mimeType: "image/png",
+      buffer: image,
+    });
   await click("Import scene");
   assert.equal(
     await page
