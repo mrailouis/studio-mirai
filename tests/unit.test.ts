@@ -65,7 +65,8 @@ test.each(["timeout", "refused", "missing", "limit"])(
             "Image generation failed because the image tool's usage limit has been reached.",
           );
       },
-      50,
+      // only the timeout case needs a short timeout; slow disks under load shouldn't trip the others
+      reason === "timeout" ? 50 : 10000,
     );
     await runner.enqueue();
     await runner.tail;

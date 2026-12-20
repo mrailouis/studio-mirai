@@ -31,6 +31,8 @@ import {
   mergeCast,
 } from "../../packages/core/scaffold.ts";
 import { Characters } from "../../packages/jobs/characters.ts";
+import { reviewPlot, reviewName } from "../../packages/jobs/reviews.ts";
+import { routePlan, type StoredReview } from "../../packages/core/review.ts";
 import {
   templateForCount,
   shotText,
@@ -187,7 +189,9 @@ export function service(
         r.type === "editorScan" ||
         r.type === "pitchApply" ||
         r.type === "editorScaffold" ||
-        r.type === "scaffoldApply"
+        r.type === "scaffoldApply" ||
+        r.type === "editorRoute" ||
+        r.type === "routeChoose"
       ) {
         if (!s.project || !editor || !runner) return { ...s, error: "invalid" };
         const t = await editor.thread(r.thread);
@@ -235,6 +239,20 @@ export function service(
         } else if (r.type === "editorScan") {
           if (busy) return { ...s, error: "busy" };
           await editor.scan(r.thread, await brief(), runner, s.settings.claude);
+        } else if (r.type === "editorRoute") {
+          if (busy) return { ...s, error: "busy" };
+          await editor.draftRoute(
+            r.thread,
+            await brief(),
+            runner,
+            s.settings.claude,
+          );
+        } else if (r.type === "routeChoose") {
+          const plan = t.route ? routePlan.parse(t.route) : null;
+          const target = plan?.targets[r.index];
+          if (!target) return { ...s, error: "invalid" };
+          if (!(await writeProject({ ...s.project, route: target })))
+            return { ...s, error: "conflict" };
         } else if (r.type === "editorScaffold") {
           if (busy) return { ...s, error: "busy" };
           await editor.draftScaffold(
@@ -376,7 +394,10 @@ export function service(
         r.type === "chapterName" ||
         r.type === "namePreview" ||
         r.type === "boardStatus" ||
-        r.type === "bibleSave"
+        r.type === "bibleSave" ||
+        r.type === "chapterReview" ||
+        r.type === "nameReview" ||
+        r.type === "nameOk"
       ) {
         if (!s.project || !planning || !pages || !runner)
           return { ...s, error: "invalid" };
@@ -402,6 +423,67 @@ export function service(
             board[cp.id] = count;
           }
           return { ...s, board };
+        }
+        if (r.type === "chapterReview" || r.type === "nameReview") {
+          if (runner.pending.size >= 20) return { ...s, error: "busy" };
+          const c = chapterOf(r.chapter);
+          const store = async (rv: StoredReview) => {
+            const now = chapterOf(r.chapter);
+            await putChapter({
+              ...now,
+              reviews: [...now.reviews, rv].slice(-200),
+            });
+          };
+          const route = (
+            s.project as { route?: { name?: string; pages?: string } }
+          ).route;
+          const routeText = route?.name
+            ? route.name + " (" + (route.pages ?? "") + " pages)"
+            : "";
+          if (r.type === "chapterReview") {
+            const b = s.project.bible;
+            await reviewPlot(
+              c,
+              {
+                premise: b.premise,
+                themes: b.themes,
+                tone: b.tone,
+                world: b.world,
+                cast: s.project.characters.map((x) => ({
+                  name: x.name,
+                  profile: x.profile,
+                  details: x.details,
+                })),
+              },
+              routeText,
+              runner,
+              s.settings.claude,
+              store,
+            );
+          } else {
+            const cp = c.pages.find((x) => x.id === r.page);
+            if (!cp) return { ...s, error: "invalid" };
+            const last = cp.names.at(-1);
+            await reviewName(
+              c,
+              cp,
+              last ? planning.nameFile(last) : null,
+              s.project.direction,
+              runner,
+              s.settings.claude,
+              store,
+            );
+          }
+          return s;
+        }
+        if (r.type === "nameOk") {
+          const c = chapterOf(r.chapter);
+          if (!c.pages.some((x) => x.id === r.page))
+            return { ...s, error: "invalid" };
+          await putChapter(
+            withPage(c, r.page, (x) => ({ ...x, nameOk: r.ok })),
+          );
+          return s;
         }
         if (r.type === "bibleSave") {
           if (
@@ -504,6 +586,11 @@ export function service(
         if (r.type === "stageApprove")
           await stages.approve(r.page, r.panel, r.stage, r.version);
         if (r.type === "stageGenerate") {
+          // ネームOK gate: pages laid out from a chapter wait for the name to be approved
+          const owner = s.project.series.chapters
+            .flatMap((c) => c.pages)
+            .find((cp) => cp.layout === r.page);
+          if (owner && !owner.nameOk) return { ...s, error: "nameGate" };
           if (runner.pending.size >= 20) return { ...s, error: "busy" };
           await stages.generate(r, {
             page: pages.get(r.page),
@@ -770,7 +857,9 @@ export function service(
           return { ...s, error: "invalid" };
         if (
           previous?.label &&
-          /^(editor|pitch|scan|scaffold)\|/.test(previous.label) &&
+          /^(editor|pitch|scan|scaffold|route|plotreview|namereview)\|/.test(
+            previous.label,
+          ) &&
           s.folder
         ) {
           const saved = JSON.parse(

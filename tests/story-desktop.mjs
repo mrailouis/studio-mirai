@@ -178,7 +178,10 @@ if(a.includes('--version'))console.log('2.0.0 (Claude Code)')
 else if(a[0]==='auth')console.log(JSON.stringify({loggedIn:true}))
 else{let i='';process.stdin.on('data',d=>i+=d).on('end',()=>{fs.writeFileSync('stdin-seen.md',i);fs.writeFileSync('args-seen.json',JSON.stringify(a))
 const out=(o)=>console.log(JSON.stringify(o))
-if(i.startsWith('Draft the settings'))out({type:'result',is_error:false,result:'',session_id:'fake-settings',structured_output:JSON.parse(fs.readFileSync(process.env.FIXTURE_SCAFFOLD,'utf8')),total_cost_usd:0})
+const review={verdict:'revise',scores:{hook:4,pacing:6},strengths:['Clear image'],issues:[{severity:'major',where:'p.1',issue:'Hook too late',fix:'Open on the umbrella'}],summary:'Fixable.'}
+if(i.startsWith('Recommend where'))out({type:'result',is_error:false,result:'',session_id:'fake-route',structured_output:{targets:[{name:'Shojo Newcomer Award',publisher:'Shueisha',kind:'contest',pages:'2',deadline:'2027-03-31',fit:'Short shojo one-shots',requirements:'B4, 600 dpi',url:'https://example.com/award',verify:true}],recommendation:'Aim for the newcomer award.',risks:[{severity:'major',issue:'Quiet premise',fix:'Sharpen the hook'}]},total_cost_usd:0})
+else if(i.includes('reviewing a chapter plot')||i.includes('reviewing one page of a name'))out({type:'result',is_error:false,result:'',structured_output:review,total_cost_usd:0})
+else if(i.startsWith('Draft the settings'))out({type:'result',is_error:false,result:'',session_id:'fake-settings',structured_output:JSON.parse(fs.readFileSync(process.env.FIXTURE_SCAFFOLD,'utf8')),total_cost_usd:0})
 else if(i.startsWith('Draft the'))out({type:'result',is_error:false,result:'',session_id:'fake-session',structured_output:JSON.parse(fs.readFileSync(process.env.FIXTURE_PITCH,'utf8')),total_cost_usd:0})
 else if(i.includes('storyboard writer'))out({type:'result',is_error:false,result:'ok',structured_output:JSON.parse(fs.readFileSync(process.env.FIXTURE_PLAN,'utf8')),total_cost_usd:0})
 else{const reply='**What works:** the umbrella image.\\n\\n- Fatal: nothing stops her.\\n- Major: this is close to [Kimi ni Todoke](https://anilist.co/manga/33378).'
@@ -268,9 +271,19 @@ try {
   await story.getByRole("tab", { name: "Poses" }).click();
   await click("Add 18 preset poses");
   await story.locator(".poseList li").nth(17).waitFor();
+  // route: research, aim; the planner then defaults to its page count
+  await story.getByRole("tab", { name: "Route" }).click();
+  await click("Research contests and magazines");
+  await click("Aim for this");
+  await story
+    .getByRole("button", { name: "Aiming here", exact: true })
+    .waitFor();
   // plan
   await story.getByRole("tab", { name: "Chapters" }).click();
-  await story.getByLabel("Pages", { exact: true }).fill("2");
+  assert.equal(
+    await story.getByLabel("Pages", { exact: true }).inputValue(),
+    "2",
+  );
   await click("Plan with Claude");
   await story
     .getByRole("heading", { name: /Chapter 1 · Rain on the Roof/ })
@@ -289,6 +302,28 @@ try {
     .locator("img.nameThumb")
     .waitFor();
   await story.locator(".chapterPage").nth(1).locator("svg.nameThumb").waitFor();
+  // plot review, name review, ネームOK
+  await click("Review plot · editor");
+  await story
+    .locator(".chapterView > .review")
+    .getByText(/Major · p\.1 · Hook too late/)
+    .waitFor();
+  await story
+    .locator(".chapterPage")
+    .first()
+    .getByRole("button", { name: "Review name" })
+    .click();
+  await story.locator(".chapterPage").first().locator(".review").waitFor();
+  await story
+    .locator(".chapterPage")
+    .first()
+    .getByRole("button", { name: "Approve name (ネームOK)" })
+    .click();
+  await story
+    .locator(".chapterPage")
+    .first()
+    .getByText("ネームOK", { exact: true })
+    .waitFor();
   await click("Lay out every page");
   await page.locator(".pageStrip button").nth(1).waitFor();
   if (shots)
@@ -319,6 +354,12 @@ try {
   assert.equal(project.bible.world.rules[0], "No supernatural elements");
   assert.equal(project.locations[0].name, "School roof");
   assert.equal(project.poses.length, 18);
+  assert.equal(project.route.name, "Shojo Newcomer Award");
+  assert.deepEqual(
+    ch.reviews.map((r) => r.kind),
+    ["plot", "name"],
+  );
+  assert.equal(ch.pages[0].nameOk, true);
   const jobs = join(folder, "jobs");
   const planDir = (await readdir(jobs)).find((d) => d.includes("-plan-"));
   const asked = await readFile(join(jobs, planDir, "stdin-seen.md"), "utf8");

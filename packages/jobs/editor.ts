@@ -19,6 +19,7 @@ import {
   scaffoldJsonSchema,
   scaffoldRequest,
 } from "../core/scaffold.ts";
+import { routePlan, routeJsonSchema, routeRequest } from "../core/review.ts";
 import type { Runner, Task } from "./runner.ts";
 import { runClaude } from "./claude.ts";
 type Ask = typeof runClaude;
@@ -170,6 +171,7 @@ export class Editor {
       messages: [],
       pitch: null,
       scaffold: null,
+      route: null,
       updated: new Date().toISOString(),
     };
   }
@@ -327,6 +329,47 @@ export class Editor {
         await this.save({
           ...now,
           scaffold: sc,
+          session: r.session ?? now.session,
+        });
+      },
+    });
+  }
+  /** The editor researches contests and magazines that fit, with page counts and deadlines. */
+  async draftRoute(
+    id: string,
+    brief: string,
+    runner: Runner,
+    bin: string,
+    ask: Ask = runClaude,
+  ) {
+    const t = await this.thread(id, "route");
+    await runner.enqueue({
+      kind: "chat",
+      label: "route|" + id,
+      expect: "out/result.json",
+      request: { type: "editorRoute", thread: id },
+      run: async (task: Task) => {
+        // works without a prior conversation: the brief carries the concept
+        const r = await ask({
+          task,
+          override: bin,
+          prompt: routeRequest,
+          system: brief,
+          tools: WEB,
+          resume: t.session,
+          persist: true,
+          schema: routeJsonSchema(),
+          onText: (x) => task.stream?.(x),
+        });
+        const plan = routePlan.parse(r.structured);
+        await writeFile(
+          join(task.dir, "out", "result.json"),
+          JSON.stringify(plan, null, 2),
+        );
+        const now = await this.thread(id, "route");
+        await this.save({
+          ...now,
+          route: plan,
           session: r.session ?? now.session,
         });
       },

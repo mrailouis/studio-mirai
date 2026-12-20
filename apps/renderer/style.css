@@ -1185,3 +1185,20 @@ progress {
   width: 100%;
   display: block;
 }
+/* Reviews and route (M9) */
+.review {
+  border: var(--rule);
+  border-radius: 6px;
+  padding: 10px 12px;
+  background: #fff;
+}
+.chapterPage .review {
+  font-size: 12px;
+}
+.castCard.target.on {
+  border-top-color: var(--red);
+}
+.castCard.target button {
+  align-self: flex-start;
+  margin-top: 4px;
+}

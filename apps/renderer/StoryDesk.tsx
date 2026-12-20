@@ -18,7 +18,8 @@ import {
 } from "../../packages/core/plan";
 import { newPage, layout, bbox, type Page } from "../../packages/core/layout";
 import i18n from "../../packages/i18n";
-import { EditorDesk } from "./EditorDesk";
+import { EditorDesk, ReviewCard } from "./EditorDesk";
+import { plannedPages, type Target } from "../../packages/core/review";
 import { roles } from "../../packages/core/scaffold";
 const t = (k: string, v: Record<string, unknown> = {}) =>
   String(i18n.t(k, v as never));
@@ -189,6 +190,14 @@ function PageCard({
       j.label === "name|" + cp.id &&
       ["queued", "running"].includes(j.status),
   );
+  const reviewing = s.jobs.find(
+    (j) =>
+      j.label === "namereview|" + cp.id &&
+      ["queued", "running"].includes(j.status),
+  );
+  const lastReview = [...c.reviews]
+    .reverse()
+    .find((r) => r.kind === "name" && r.target === cp.id);
   const [draft, setDraft] = useState(cp);
   useEffect(() => setDraft(cp), [JSON.stringify(cp)]);
   const dirty = JSON.stringify(draft) !== JSON.stringify(cp);
@@ -197,6 +206,9 @@ function PageCard({
     <article className="chapterPage">
       <div className="line">
         <strong>{t("pageN", { n: cp.number })}</strong>
+        {cp.nameOk && (
+          <span className="verdict ready-to-plot">{t("nameOkBadge")}</span>
+        )}
         <small>{t("panels", { n: cp.panels.length })}</small>
       </div>
       {name ? (
@@ -246,7 +258,29 @@ function PageCard({
         <button onClick={() => setOpen(!open)}>
           {t(open ? "closePanels" : "editPanels")}
         </button>
+        <button
+          disabled={busy || !!reviewing}
+          onClick={() =>
+            call({ type: "nameReview", chapter: c.id, page: cp.id })
+          }
+        >
+          <Sparkles />
+          {reviewing
+            ? t(reviewing.status) + " · " + reviewing.progress + "%"
+            : t("reviewName")}
+        </button>
+        <button
+          className={cp.nameOk ? "" : "primary"}
+          disabled={busy}
+          onClick={() =>
+            call({ type: "nameOk", chapter: c.id, page: cp.id, ok: !cp.nameOk })
+          }
+        >
+          <Check />
+          {t(cp.nameOk ? "nameOkUndo" : "nameOkGive")}
+        </button>
       </div>
+      {lastReview && <ReviewCard r={lastReview} compact />}
       {cp.layout && (
         <small>{t("layoutReady", { name: page?.title ?? "" })}</small>
       )}
@@ -352,12 +386,21 @@ function Chapters(props: Props) {
   const [sel, select] = useState("");
   const c = chapters.find((x) => x.id === sel) ?? chapters.at(-1);
   const next = (chapters.at(-1)?.number ?? 0) + 1;
+  const route = (s.project as { route?: Target } | undefined)?.route;
   const [form, setForm] = useState({
     title: "",
-    pages: 16,
+    pages: plannedPages(route, 16),
     structure: "kishotenketsu" as Chapter["structure"],
     notes: "",
   });
+  const plotReviewing = s.jobs.find(
+    (j) =>
+      j.label === "plotreview|" + c?.id &&
+      ["queued", "running"].includes(j.status),
+  );
+  const lastPlot = c
+    ? [...c.reviews].reverse().find((r) => r.kind === "plot")
+    : undefined;
   const planning = s.jobs.find(
     (j) => j.label === "plan" && ["queued", "running"].includes(j.status),
   );
@@ -482,6 +525,23 @@ function Chapters(props: Props) {
             </div>
           </div>
           <p>{c.synopsis}</p>
+          <div className="actions">
+            <button
+              disabled={busy || !!plotReviewing}
+              onClick={() => call({ type: "chapterReview", chapter: c.id })}
+            >
+              <Sparkles />
+              {plotReviewing
+                ? t(plotReviewing.status) + " · " + plotReviewing.progress + "%"
+                : t("reviewPlot")}
+            </button>
+            {route?.name && (
+              <small>
+                {t("aimingFor", { name: route.name, pages: route.pages })}
+              </small>
+            )}
+          </div>
+          {lastPlot && <ReviewCard r={lastPlot} />}
           <ol className="beats">
             {c.beats.map((b, i) => (
               <li key={i} className={"beat " + b.part}>
@@ -1017,7 +1077,7 @@ function Board({ s, call, busy }: Props) {
 }
 export function StoryDesk(props: Props) {
   const [tab, setTab] = useState<
-    "editor" | "chapters" | "bible" | "poses" | "board"
+    "editor" | "bible" | "route" | "chapters" | "poses" | "board"
   >("editor");
   if (!props.s.project) return null;
   return (
@@ -1025,22 +1085,24 @@ export function StoryDesk(props: Props) {
       <div className="line divider">
         <h2>{t("planning")}</h2>
         <div className="stageTabs" role="tablist" aria-label={t("planning")}>
-          {(["editor", "chapters", "bible", "poses", "board"] as const).map(
-            (k) => (
-              <button
-                key={k}
-                role="tab"
-                aria-selected={tab === k}
-                onClick={() => setTab(k)}
-              >
-                {t("tab_" + k)}
-              </button>
-            ),
-          )}
+          {(
+            ["editor", "bible", "route", "chapters", "poses", "board"] as const
+          ).map((k) => (
+            <button
+              key={k}
+              role="tab"
+              aria-selected={tab === k}
+              onClick={() => setTab(k)}
+            >
+              {t("tab_" + k)}
+            </button>
+          ))}
         </div>
       </div>
       {tab === "editor" ? (
         <EditorDesk {...props} />
+      ) : tab === "route" ? (
+        <EditorDesk {...props} thread="route" />
       ) : tab === "chapters" ? (
         <Chapters {...props} />
       ) : tab === "bible" ? (

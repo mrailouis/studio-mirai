@@ -120,12 +120,30 @@ export const request = z.discriminatedUnion("type", [
       "pitchApply",
       "editorScaffold",
       "scaffoldApply",
+      "editorRoute",
     ]),
     thread: threadId,
   }),
   z.object({
     type: z.literal("characterSheet"),
     character: z.string().max(40),
+  }),
+  z.object({
+    type: z.literal("routeChoose"),
+    thread: threadId,
+    index: z.int().min(0).max(20),
+  }),
+  z.object({ type: z.literal("chapterReview"), chapter: z.uuid() }),
+  z.object({
+    type: z.literal("nameReview"),
+    chapter: z.uuid(),
+    page: z.string().max(40),
+  }),
+  z.object({
+    type: z.literal("nameOk"),
+    chapter: z.uuid(),
+    page: z.string().max(40),
+    ok: z.boolean(),
   }),
   z.object({
     type: z.literal("sheetPreview"),
@@ -209,7 +227,7 @@ export const state = z.object({
   jobs: z.array(job),
   providers: z.object({ codex: detection, claude: detection }).optional(),
   error: z
-    .enum(["invalid", "exists", "failure", "busy", "conflict"])
+    .enum(["invalid", "exists", "failure", "busy", "conflict", "nameGate"])
     .optional(),
 });
 export type Job = z.infer<typeof job>;

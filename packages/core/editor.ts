@@ -81,6 +81,8 @@ export const thread = z.object({
   pitch: pitch.nullable(),
   // settings stage: the drafted world and cast (schema in scaffold.ts, kept loose here)
   scaffold: z.looseObject({}).nullable().default(null),
+  // route stage: recommended contests / magazines (routePlan in review.ts)
+  route: z.looseObject({}).nullable().default(null),
   updated: z.string(),
 });
 export type Thread = z.infer<typeof thread>;

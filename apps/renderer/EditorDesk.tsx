@@ -3,6 +3,7 @@ import { Send, FileText, Search, Check } from "lucide-react";
 import type { Bridge, Request, State } from "../../packages/core/ipc";
 import type { Pitch } from "../../packages/core/editor";
 import type { Scaffold } from "../../packages/core/scaffold";
+import type { RoutePlan, StoredReview } from "../../packages/core/review";
 import i18n from "../../packages/i18n";
 const t = (k: string, v: Record<string, unknown> = {}) =>
   String(i18n.t(k, v as never));
@@ -285,12 +286,138 @@ function ScaffoldCard({
     </article>
   );
 }
+/** An editor review: verdict, scores, issues worst first. */
+export function ReviewCard({
+  r,
+  compact,
+}: {
+  r: StoredReview;
+  compact?: boolean;
+}) {
+  const order = { fatal: 0, major: 1, minor: 2 } as const;
+  const issues = [...r.issues].sort(
+    (a, b) => order[a.severity] - order[b.severity],
+  );
+  return (
+    <article className="pitch review">
+      <div className="line">
+        <strong>
+          {t(r.kind === "plot" ? "plotReview" : "nameReviewTitle")}
+        </strong>
+        <span
+          className={
+            "verdict " +
+            (r.verdict === "ok"
+              ? "ready-to-plot"
+              : r.verdict === "revise"
+                ? "promising"
+                : "not-ready")
+          }
+        >
+          {t("rv_" + r.verdict)}
+        </span>
+      </div>
+      <p>{r.summary}</p>
+      {!compact && (
+        <div className="scores">
+          {Object.entries(r.scores).map(([k, n]) => (
+            <Score key={k} label={t("sc_" + k, { defaultValue: k })} n={n} />
+          ))}
+        </div>
+      )}
+      <ul className="risks">
+        {(compact ? issues.slice(0, 3) : issues).map((x, i) => (
+          <li key={i} className={x.severity}>
+            <strong>
+              {t("sev_" + x.severity)} · {x.where} · {x.issue}
+            </strong>
+            <span className="fix">→ {x.fix}</span>
+          </li>
+        ))}
+      </ul>
+      {!compact && r.strengths.length > 0 && (
+        <>
+          <h4>{t("strengths")}</h4>
+          <ul>
+            {r.strengths.map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </article>
+  );
+}
+function RouteCard({
+  plan,
+  chosen,
+  pick,
+  busy,
+}: {
+  plan: RoutePlan;
+  chosen?: string;
+  pick: (i: number) => void;
+  busy: boolean;
+}) {
+  const order = { fatal: 0, major: 1, minor: 2 } as const;
+  return (
+    <article className="pitch">
+      <h3>{t("routeTitle")}</h3>
+      <p>{plan.recommendation}</p>
+      {plan.targets.map((x, i) => (
+        <div
+          key={i}
+          className={"castCard target" + (chosen === x.name ? " on" : "")}
+        >
+          <strong>
+            {x.url ? (
+              <a href={x.url} target="_blank" rel="noreferrer">
+                {x.name}
+              </a>
+            ) : (
+              x.name
+            )}{" "}
+            · {x.publisher}
+          </strong>
+          <small>
+            {t("kind_" + x.kind)} · {x.pages} {t("pagesWord")}
+            {x.deadline ? " · " + t("deadline") + " " + x.deadline : ""}
+            {x.verify ? " · " + t("toVerify") : ""}
+          </small>
+          <span>{x.fit}</span>
+          <span className="fix">{x.requirements}</span>
+          <button disabled={busy || chosen === x.name} onClick={() => pick(i)}>
+            <Check />
+            {t(chosen === x.name ? "aimingHere" : "aimHere")}
+          </button>
+        </div>
+      ))}
+      {plan.risks.length > 0 && (
+        <>
+          <h4>{t("risks")}</h4>
+          <ul className="risks">
+            {[...plan.risks]
+              .sort((a, b) => order[a.severity] - order[b.severity])
+              .map((r, i) => (
+                <li key={i} className={r.severity}>
+                  <strong>
+                    {t("sev_" + r.severity)} · {r.issue}
+                  </strong>
+                  <span className="fix">→ {r.fix}</span>
+                </li>
+              ))}
+          </ul>
+        </>
+      )}
+    </article>
+  );
+}
 export function EditorDesk({
   s,
   call,
   busy,
   thread = "concept",
-}: Props & { thread?: "concept" | "settings" }) {
+}: Props & { thread?: "concept" | "settings" | "route" }) {
   const id = thread;
   const concept = thread === "concept";
   const [text, write] = useState("");
@@ -313,7 +440,13 @@ export function EditorDesk({
     <div className="editorDesk">
       <div className="chat">
         <p className="chatIntro">
-          {t(concept ? "editorIntro" : "settingsIntro")}
+          {t(
+            concept
+              ? "editorIntro"
+              : thread === "route"
+                ? "routeIntro"
+                : "settingsIntro",
+          )}
         </p>
         <div className="messages" aria-live="polite">
           {messages.map((m, i) => (
@@ -375,7 +508,9 @@ export function EditorDesk({
                 ? "replyHint"
                 : concept
                   ? "firstMessageHint"
-                  : "settingsFirstHint",
+                  : thread === "route"
+                    ? "routeFirstHint"
+                    : "settingsFirstHint",
             )}
             onChange={(e) => write(e.target.value)}
             onKeyDown={(e) => {
@@ -410,6 +545,15 @@ export function EditorDesk({
                   {t("scanMarket")}
                 </button>
               </>
+            ) : thread === "route" ? (
+              <button
+                type="button"
+                disabled={busy || !!running}
+                onClick={() => call({ type: "editorRoute", thread: id })}
+              >
+                <Search />
+                {t("researchRoute")}
+              </button>
             ) : (
               <button
                 type="button"
@@ -425,7 +569,21 @@ export function EditorDesk({
         </form>
       </div>
       <aside className="editorSide">
-        {!concept ? (
+        {thread === "route" ? (
+          ed?.thread.route ? (
+            <RouteCard
+              plan={ed.thread.route as unknown as RoutePlan}
+              busy={busy}
+              chosen={
+                (s.project as { route?: { name?: string } } | undefined)?.route
+                  ?.name
+              }
+              pick={(index) => call({ type: "routeChoose", thread: id, index })}
+            />
+          ) : (
+            <p className="emptyStage">{t("noRouteYet")}</p>
+          )
+        ) : !concept ? (
           ed?.thread.scaffold ? (
             <ScaffoldCard
               sc={ed.thread.scaffold as unknown as Scaffold}

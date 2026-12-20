@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { camera, angle } from "./layout.ts";
+import { storedReview } from "./review.ts";
 // Chapter planning: what the Claude planner returns (validated), and how a chapter is stored.
 const line = z.object({
   speaker: z.string().max(60),
@@ -56,6 +57,8 @@ export const chapterPage = plannedPage.extend({
   layout: z.uuid().nullable(),
   // Codex name sketch (file names/<id>.png), newest last
   names: z.array(z.uuid()).max(40),
+  // ネームOK: the name is approved; drawing stages wait for this
+  nameOk: z.boolean().default(false),
   due: z.string().max(10).nullable(),
 });
 export type ChapterPage = z.infer<typeof chapterPage>;
@@ -69,6 +72,7 @@ export const chapter = z.object({
   pages: z.array(chapterPage).max(60),
   job: z.uuid().nullable(),
   created: z.string(),
+  reviews: z.array(storedReview).max(200).default([]),
 });
 export type Chapter = z.infer<typeof chapter>;
 export function chapterFrom(
