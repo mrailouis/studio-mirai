@@ -105,6 +105,11 @@ export function service(
         // Japanese-capable PDF labels: next to the bundled model, or in the source tree.
         for (const f of [
           join(dirname(modelPath), "MPLUS1p-Regular.ttf"),
+          // packaged: the model is unpacked, the font stays inside app.asar
+          join(
+            dirname(modelPath).replace("app.asar.unpacked", "app.asar"),
+            "MPLUS1p-Regular.ttf",
+          ),
           join(process.cwd(), "packages/export/fonts/MPLUS1p-Regular.ttf"),
         ]) {
           const bytes = await readFile(f).catch(() => null);

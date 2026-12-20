@@ -21,8 +21,23 @@ Electron + React + TypeScript. English and Japanese UI.
 - [x] M10 hand-drawn round trip: scan/export import, clean-up to 600 dpi 1-bit, page reviews, provenance record
 - [x] M11 screentone on your drawing: regions, editor suggestions, native CLIP STUDIO tone layers (.clip), PSD, printed dots
 - [x] M12 lettering (写植), preflight, contest submission package
+- [x] M13 installers: macOS dmg and Windows installer via electron-builder, CI on macOS / Windows / Linux, updates from GitHub releases
 
 Full plan in [docs/spec.md](docs/spec.md).
+
+## Installers
+
+```sh
+npm run dist:mac        # release/Studio Mirai-<version>-arm64.dmg
+npm run dist:win        # Windows NSIS installer (build on Windows)
+node tests/packaged.mjs "release/mac-arm64/Studio Mirai.app/Contents/MacOS/Studio Mirai"
+```
+
+Builds are unsigned unless signing secrets are set (`CSC_LINK`, `CSC_KEY_PASSWORD`, and for
+notarisation `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`). Pushing a `v*` tag runs
+the release workflow, which builds both installers and attaches them to a draft GitHub release;
+the app checks that release feed for updates (macOS needs a signed build for that). An unsigned
+macOS build opens with right-click → Open the first time.
 
 ## Running
 

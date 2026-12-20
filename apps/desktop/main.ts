@@ -6,6 +6,7 @@ import {
   utilityProcess,
   shell,
 } from "electron";
+import { autoUpdater } from "electron-updater";
 import { join } from "node:path";
 import { existsSync, renameSync } from "node:fs";
 import { request, state, job, type State } from "../../packages/core/ipc";
@@ -117,5 +118,8 @@ else
       return result;
     });
     win.loadFile(join(__dirname, "ui/index.html"));
+    // updates from GitHub releases (needs a signed build on macOS; quietly does nothing otherwise)
+    if (app.isPackaged && !test)
+      autoUpdater.checkForUpdatesAndNotify().catch(() => {});
   });
 app.on("window-all-closed", () => app.quit());

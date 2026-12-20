@@ -5,7 +5,7 @@ await build({
   ),
   bundle: true,
   platform: "node",
-  external: ["electron", "sharp", "onnxruntime-node"],
+  external: ["electron", "sharp", "onnxruntime-node", "electron-updater"],
   outdir: "dist",
   outExtension: { ".js": ".cjs" },
 });

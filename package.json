@@ -15,37 +15,103 @@
     "dev": "vite",
     "test": "vitest run --root . tests/",
     "e2e": "npm run build && node tests/desktop.mjs && node tests/scene-desktop.mjs && node tests/page-desktop.mjs && node tests/stage-desktop.mjs && node tests/story-desktop.mjs",
-    "test:browser": "node tests/browser.mjs"
+    "test:browser": "node tests/browser.mjs",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:win": "npm run build && electron-builder --win --publish never"
   },
   "dependencies": {
-    "@pdf-lib/fontkit": "^1.1.1",
-    "ag-psd": "^34.2.4",
-    "fflate": "^0.8.2",
-    "i18next": "^27.2.15",
-    "i18next-icu": "^2.7.1",
-    "intl-messageformat": "^12.2.2",
-    "lucide-react": "^1.94.0",
+    "electron-updater": "^6.8.12",
     "onnxruntime-node": "^1.23.2",
-    "pdf-lib": "^1.17.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "sharp": "^0.35.6",
-    "which": "^7.0.0",
-    "write-file-atomic": "^8.0.0",
-    "zod": "^4.6.7"
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/which": "^3.0.5",
     "@types/write-file-atomic": "^4.0.3",
+    "ag-psd": "^34.2.4",
     "electron": "^44.6.0",
+    "electron-builder": "^26.18.1",
     "esbuild": "^0.28.2",
+    "fflate": "^0.8.2",
+    "i18next": "^27.2.15",
+    "i18next-icu": "^2.7.1",
+    "intl-messageformat": "^12.2.2",
+    "lucide-react": "^1.94.0",
+    "pdf-lib": "^1.17.1",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^5.9.3",
     "vite": "^8.4.4",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "which": "^7.0.0",
+    "write-file-atomic": "^8.0.0",
+    "zod": "^4.6.7"
+  },
+  "description": "Manga page studio: hand-drawn pages with an AI editor, layouts, stages and CLIP STUDIO tone",
+  "author": "mrailouis",
+  "homepage": "https://github.com/mrailouis/studio-mirai",
+  "build": {
+    "appId": "com.mrailouis.studiomirai",
+    "productName": "Studio Mirai",
+    "copyright": "Copyright \u00a9 2026 mrailouis",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "package.json",
+      "!dist/*.out.mjs",
+      "!dist/live-*.mjs",
+      "!dist/exports.mjs",
+      "!dist/tpl.mjs"
+    ],
+    "asarUnpack": [
+      "**/node_modules/sharp/**",
+      "**/node_modules/@img/**",
+      "**/node_modules/onnxruntime-node/**",
+      "dist/*.onnx"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.graphics-design",
+      "hardenedRuntime": true,
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "Studio Mirai asks CLIP STUDIO PAINT to save your page as a .clip with native tone layers."
+      }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "mrailouis",
+        "repo": "studio-mirai"
+      }
+    ]
   }
 }

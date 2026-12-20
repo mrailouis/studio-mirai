@@ -5,3 +5,4 @@ dist/
 *.log
 CLAUDE.md
 AGENTS.md
+release/
