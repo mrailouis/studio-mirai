@@ -52,7 +52,6 @@ export const templateIds = [
 export type TemplateId = (typeof templateIds)[number];
 export type Fill = { project?: string; artist?: string; chapter?: string };
 const L = {
-  notes: { ja: "メモ", en: "Notes" },
   turnaround: { ja: "三面図", en: "Turnaround" },
   expressions: { ja: "表情", en: "Expressions" },
   project: { ja: "作品名", en: "Project" },
