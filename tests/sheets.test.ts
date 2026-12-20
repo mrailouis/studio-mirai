@@ -124,3 +124,46 @@ describe("filled studio sheets", () => {
     expect(doc.getPageCount()).toBe(1);
   });
 });
+import { scriptSheet } from "../packages/core/templates.ts";
+describe("panel script sheet", () => {
+  it("places whole pages until the sheet is full, then reports how many", () => {
+    const pg = (n: number) => ({
+      number: n,
+      purpose: "Beat " + n,
+      panels: Array.from({ length: 5 }, (_, i) => ({
+        shot: "mid, eye level",
+        action:
+          "Action of panel " +
+          (i + 1) +
+          " ".repeat(1) +
+          "with some longer description to wrap across lines",
+        said: ["Kenji: 「誕生日おめでとう」"],
+      })),
+    });
+    const pages = Array.from({ length: 10 }, (_, i) => pg(i + 1));
+    const r = scriptSheet(
+      presets.find((p) => p.id === "iso-a4")!,
+      { project: "eighteen" },
+      pages,
+    );
+    expect(r.placed).toBeGreaterThan(0);
+    expect(r.placed).toBeLessThan(10);
+    const blank = extent(
+      scriptSheet(
+        presets.find((p) => p.id === "iso-a4")!,
+        {},
+        [],
+      ).cmds,
+    );
+    const e = extent(r.cmds);
+    expect(e.y + e.h).toBeLessThanOrEqual(
+      blank.y +
+        Math.max(blank.h, area(presets.find((p) => p.id === "iso-a4")!).h) +
+        0.01,
+    );
+    const texts = r.cmds
+      .filter((c) => c.kind === "text")
+      .map((c) => (c as { text: unknown }).text);
+    expect(texts).toContain("Page 1  Beat 1");
+  });
+});

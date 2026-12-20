@@ -52,6 +52,9 @@ export const templateIds = [
 export type TemplateId = (typeof templateIds)[number];
 export type Fill = { project?: string; artist?: string; chapter?: string };
 const L = {
+  script: { ja: "脚本", en: "Panel script" },
+  shot: { ja: "画面", en: "Shot" },
+  said: { ja: "台詞・効果音", en: "Dialogue and SFX" },
   turnaround: { ja: "三面図", en: "Turnaround" },
   expressions: { ja: "表情", en: "Expressions" },
   project: { ja: "作品名", en: "Project" },
@@ -803,4 +806,83 @@ export function extent(cmds: Cmd[]): Rect {
   const x = Math.min(...xs),
     y = Math.min(...ys);
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+/** One page of a panel script: purpose, then each panel's shot, action and words. */
+export type ScriptPage = {
+  number: number;
+  purpose: string;
+  panels: { shot: string; action: string; said: string[] }[];
+};
+/**
+ * Panel script sheets (脚本): as many pages as fit, top to bottom, one row per panel.
+ * Returns the commands and how many pages were placed, so the caller can continue.
+ */
+export function scriptSheet(
+  p: Paper,
+  f: Fill,
+  pages: ScriptPage[],
+): { cmds: Cmd[]; placed: number } {
+  const a = area(p);
+  const { cmds, y: y0 } = header(a, L.script);
+  const out = [
+    ...cmds,
+    ...fields(a.x, y0, a.w, 11, [
+      [L.project, f.project],
+      [L.chapter, f.chapter],
+    ]),
+  ];
+  const size = 2.5,
+    lead = size * 1.4;
+  const cols = [
+    { x: a.x, w: 9 },
+    { x: a.x + 9, w: 30 },
+    { x: a.x + 39, w: (a.w - 39) * 0.55 },
+    { x: a.x + 39 + (a.w - 39) * 0.55, w: (a.w - 39) * 0.45 },
+  ];
+  let y = y0 + 15;
+  const bottom = a.y + a.h;
+  let placed = 0;
+  for (const pg of pages) {
+    const rows = pg.panels.map((x) => {
+      const lines = [
+        wrapText(x.shot, cols[1].w - 2, size),
+        wrapText(x.action, cols[2].w - 2, size),
+        x.said.flatMap((l) => wrapText(l, cols[3].w - 2, size)),
+      ];
+      return {
+        x,
+        lines,
+        h: Math.max(1, ...lines.map((l) => l.length)) * lead + 2,
+      };
+    });
+    const head = 8;
+    const need = head + rows.reduce((n, r) => n + r.h, 0);
+    if (y + need > bottom && placed > 0) break;
+    out.push(line([a.x, y + head], [a.x + a.w, y + head], 0.4));
+    out.push(
+      text(
+        [a.x + 2, y + 5.6],
+        3.2,
+        L.page.en + " " + pg.number + "  " + pg.purpose,
+      ),
+    );
+    y += head;
+    rows.forEach((r, i) => {
+      out.push(rect({ x: a.x, y, w: a.w, h: r.h }, 0.2));
+      for (const c of cols.slice(1))
+        out.push(line([c.x, y], [c.x, y + r.h], 0.1, "grey"));
+      out.push(
+        text([a.x + 4.5, y + lead], size, String(i + 1), "grey", "centre"),
+      );
+      r.lines.forEach((ls, k) =>
+        ls.forEach((l, j) =>
+          out.push(text([cols[k + 1].x + 1, y + lead * (j + 1)], size, l)),
+        ),
+      );
+      y += r.h;
+    });
+    y += 4;
+    placed++;
+  }
+  return { cmds: out, placed };
 }
