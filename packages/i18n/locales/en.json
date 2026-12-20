@@ -769,5 +769,15 @@
   "pf_deadlineSoon": "The deadline is within a week",
   "pf_aiRule": "The target mentions AI rules: check this workflow is allowed",
   "pf_noRoute": "No target chosen (Route tab)",
-  "jobPackage": "Submission package"
+  "jobPackage": "Submission package",
+  "legalTitle": "Before you start",
+  "legal1": "Studio Mirai is a free tool provided as is. AI output, critique and contest advice are suggestions that can be wrong: check rules, deadlines and page counts on official pages.",
+  "legal2": "Some contests ban generative AI at any stage, including names and layout. You alone are responsible for your entry's eligibility; Studio Mirai accepts no responsibility for any disqualification or rejection.",
+  "legal3": "Only use photos of yourself or of adults who agreed to be depicted, and only material you have the rights to use.",
+  "legal4": "Your projects stay on your computer. AI and web features send prompts and images to OpenAI, Anthropic and AniList under their terms, using your own accounts.",
+  "legal5": "No analytics, no tracking, no account.",
+  "termsOfUse": "Terms of Use",
+  "privacyPolicy": "Privacy Policy",
+  "legalAgreeBox": "I've read and agree to the Terms of Use and Privacy Policy.",
+  "legalAgree": "Agree and continue"
 }

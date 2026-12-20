@@ -13,6 +13,18 @@ import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import sharp from "sharp";
 const home = await mkdtemp(join(tmpdir(), "mrai story "));
+await (
+  await import("node:fs/promises")
+).writeFile(
+  join(home, "settings.json"),
+  JSON.stringify({
+    locale: "en",
+    codex: "",
+    claude: "",
+    recent: [],
+    accepted: 1,
+  }),
+);
 const plan = {
   title: "Rain on the Roof",
   synopsis: "Aoi waits on the school roof for someone who never comes.",
@@ -333,7 +345,11 @@ try {
   await click("Letter from the plan");
   await page.locator(".letterList li").first().waitFor();
   await click("Save page");
-  await page.locator(".pageDesk").getByRole("button", { name: "Saved", exact: true }).first().waitFor();
+  await page
+    .locator(".pageDesk")
+    .getByRole("button", { name: "Saved", exact: true })
+    .first()
+    .waitFor();
   await story.getByRole("tab", { name: "Chapters" }).click();
   await click("Preflight");
   await story.locator(".submitBox .risks li").first().waitFor();

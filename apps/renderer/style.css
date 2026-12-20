@@ -1312,3 +1312,33 @@ progress {
   gap: 8px;
   margin-block: 10px;
 }
+/* Terms and privacy */
+.legalGate {
+  max-width: 760px;
+  margin: 40px auto;
+}
+.legal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.legalPoints {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-inline-start: 20px;
+  line-height: 1.5;
+}
+.legalDoc {
+  max-height: 50vh;
+  overflow-y: auto;
+  border: var(--rule);
+  border-radius: 6px;
+  padding: 12px 16px;
+  background: #fff;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.legal .actions button[aria-pressed="true"] {
+  border-color: var(--red);
+}

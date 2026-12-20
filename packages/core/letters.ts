@@ -37,7 +37,8 @@ export function layoutText(
     const chars = [...l.text.replace(/\s+/g, "")];
     const cols: string[] = [];
     // 禁則: closing punctuation and small kana never start a column; they hang on the one before
-    const noStart = /^[、。，．」』）)！？!?ー…‥ぁぃぅぇぉっゃゅょァィゥェォッャュョ]$/;
+    const noStart =
+      /^[、。，．」』）)！？!?ー…‥ぁぃぅぇぉっゃゅょァィゥェォッャュョ]$/;
     let cur: string[] = [];
     for (const ch of chars) {
       if (cur.length >= perCol && !noStart.test(ch)) {

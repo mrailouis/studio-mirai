@@ -16,6 +16,7 @@ import {
 import {
   state,
   job,
+  TERMS_VERSION,
   type Bridge,
   type Request,
   type State,
@@ -27,6 +28,7 @@ import "./style.css";
 import { SceneDesk } from "./SceneDesk";
 import { PageDesk } from "./PageDesk";
 import { StoryDesk } from "./StoryDesk";
+import { Legal } from "./Legal";
 
 const desktop = (window as Window & { studio?: Bridge }).studio;
 const api: Bridge = desktop ?? {
@@ -93,9 +95,11 @@ function App() {
       printer: { paper: "iso-a4", margin: 5 },
       profiles: [],
       screen: null,
+      accepted: null,
     },
     jobs: [],
   });
+  const [booted, setBooted] = useState(false);
   const [modal, show] = useState(""),
     [error, warn] = useState(""),
     [busy, lock] = useState(false);
@@ -193,7 +197,7 @@ function App() {
         jobs: old.jobs.map((j) => (j.id === item.id ? newer(j, item) : j)),
       }));
     });
-    void call({ type: "load" });
+    void call({ type: "load" }).then(() => setBooted(true));
     return stop;
   }, []);
   useEffect(() => {
@@ -207,6 +211,21 @@ function App() {
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirty]);
   const alert = error && <p role="alert">{t(error)}</p>;
+  const [legal, showLegal] = useState<"" | "terms" | "privacy">("");
+  if (booted && s.settings.accepted !== TERMS_VERSION)
+    return (
+      <main className="legalGate">
+        <Legal
+          mode="agree"
+          agree={() =>
+            call({
+              type: "settings",
+              value: { ...s.settings, accepted: TERMS_VERSION },
+            })
+          }
+        />
+      </main>
+    );
   return (
     <>
       <header>
@@ -502,6 +521,15 @@ function App() {
       )}
       {modal === "settings" && (
         <Modal title={t("settings")} close={close}>
+          <div className="actions">
+            <button onClick={() => showLegal("terms")}>
+              {t("termsOfUse")}
+            </button>
+            <button onClick={() => showLegal("privacy")}>
+              {t("privacyPolicy")}
+            </button>
+          </div>
+          {legal && <Legal mode={legal} close={() => showLegal("")} />}
           <small>{t("providers")}</small>
           {(["codex", "claude"] as const).map((k) => {
             const d = s.providers?.[k];

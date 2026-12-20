@@ -15,6 +15,18 @@ import sharp from "sharp";
 import { PDFDocument, PDFName } from "pdf-lib";
 import { readPsd } from "ag-psd";
 const home = await mkdtemp(join(tmpdir(), "mrai stage "));
+await (
+  await import("node:fs/promises")
+).writeFile(
+  join(home, "settings.json"),
+  JSON.stringify({
+    locale: "en",
+    codex: "",
+    claude: "",
+    recent: [],
+    accepted: 1,
+  }),
+);
 const art = join(home, "drawing.png");
 await sharp(
   Buffer.from(

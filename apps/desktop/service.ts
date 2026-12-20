@@ -80,6 +80,7 @@ export function service(
       printer: { paper: "iso-a4", margin: 5 },
       profiles: [],
       screen: null,
+      accepted: null,
     },
     jobs: [],
   };

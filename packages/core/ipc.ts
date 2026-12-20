@@ -52,7 +52,10 @@ export const preferences = z.object({
   profiles: z.array(profile).max(40).default([]),
   // CSS px per mm on this screen, from the card calibration; null = not calibrated.
   screen: z.number().min(1).max(30).nullable().default(null),
+  // version of TERMS.md / PRIVACY.md the user agreed to
+  accepted: z.int().nullable().default(null),
 });
+export const TERMS_VERSION = 1;
 export const settings = preferences.extend({ recent: z.array(z.string()) });
 export const request = z.discriminatedUnion("type", [
   ...sceneCommands,

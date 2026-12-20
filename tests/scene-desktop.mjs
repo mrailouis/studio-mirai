@@ -13,6 +13,18 @@ import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import sharp from "sharp";
 const home = await mkdtemp(join(tmpdir(), "mrai scene "));
+await (
+  await import("node:fs/promises")
+).writeFile(
+  join(home, "settings.json"),
+  JSON.stringify({
+    locale: "en",
+    codex: "",
+    claude: "",
+    recent: [],
+    accepted: 1,
+  }),
+);
 const testCLI = join(home, "codex-fixture.cjs");
 await writeFile(
   testCLI,

@@ -6,6 +6,18 @@ import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { PDFDocument } from "pdf-lib";
 const home = await mkdtemp(join(tmpdir(), "mrai page "));
+await (
+  await import("node:fs/promises")
+).writeFile(
+  join(home, "settings.json"),
+  JSON.stringify({
+    locale: "en",
+    codex: "",
+    claude: "",
+    recent: [],
+    accepted: 1,
+  }),
+);
 const app = await _electron.launch({
   args: ["."],
   env: { ...process.env, MRAI_TEST_HOME: home },

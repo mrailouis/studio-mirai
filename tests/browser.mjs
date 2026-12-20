@@ -4,6 +4,18 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 const home = await mkdtemp(join(tmpdir(), "studio-dev-"));
+await (
+  await import("node:fs/promises")
+).writeFile(
+  join(home, "settings.json"),
+  JSON.stringify({
+    locale: "en",
+    codex: "",
+    claude: "",
+    recent: [],
+    accepted: 1,
+  }),
+);
 process.env.MRAI_DEV_HOME = home;
 const server = await createServer();
 let browser;

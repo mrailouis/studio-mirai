@@ -78,7 +78,7 @@ export function namePrompt(
         ? "right to left, top to bottom"
         : "left to right, top to bottom") +
       "); do not draw the numbers.",
-    "Inside each panel: quick, loose black pencil on white. Simple figures with clear poses and expressions, rough background hints, and speech balloons placed where the dialogue goes, with the words written small and rough inside them. No shading, no finish, no colour.",
+    "This is a ROUGH name, not a storyboard or finished art: fast scribbled pencil, the way a mangaka thumbnails in minutes. Figures are simple stick-and-bean shapes or loose gesture lines with circle heads and face cross-lines; expressions are a few marks. Backgrounds are a horizon line, a few perspective strokes or a labelled box at most. Sketchy, overlapping, unerased construction lines are fine. Speech balloons are loose ovals with the words scrawled small inside. No clean linework, no detail, no shading, no tone, no colour.",
     "Keep everything non-nude and free of explicit sexual activity.",
     "Page purpose: " + cp.purpose,
     ...cp.panels.map(

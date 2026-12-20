@@ -19,6 +19,16 @@ try {
   let page = await launch();
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
+  // first launch: terms and privacy must be accepted
+  await page.getByText("Before you start").waitFor();
+  await click("Terms of Use");
+  await page.getByText(/accept no responsibility or liability/).waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "Agree and continue" }).isDisabled(),
+    true,
+  );
+  await page.getByLabel(/I've read and agree/).check();
+  await click("Agree and continue");
   await page.getByText("Project desk").waitFor();
   await page.screenshot({ path: join(tmpdir(), "mrai-screen.png") });
   await click("New project");
