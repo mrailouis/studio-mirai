@@ -1342,3 +1342,12 @@ progress {
 .legal .actions button[aria-pressed="true"] {
   border-color: var(--red);
 }
+/* Art style */
+.artStyle {
+  border: var(--rule);
+  border-radius: 6px;
+  padding: 10px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}

@@ -271,8 +271,18 @@ try {
   await click("Use this world and cast");
   await story.locator(".castBlock").filter({ hasText: "Aoi" }).waitFor();
   await story.getByLabel("Tone", { exact: true }).fill("quiet, melancholy");
+  await story.getByLabel("Detail", { exact: true }).selectOption("standard");
+  await story.getByLabel("Style notes").fill("thick outlines");
   await click("Save bible and cast");
   await story.getByRole("button", { name: "Saved", exact: true }).waitFor();
+  {
+    const { readFile } = await import("node:fs/promises");
+    const saved = JSON.parse(
+      await readFile(join(home, "未来 Test.mrai/project.json"), "utf8"),
+    );
+    assert.equal(saved.bible.art.detail, "standard");
+    assert.equal(saved.bible.art.notes, "thick outlines");
+  }
   await story
     .locator(".castBlock")
     .first()

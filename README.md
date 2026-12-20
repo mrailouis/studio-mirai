@@ -25,6 +25,14 @@ Electron + React + TypeScript. English and Japanese UI.
 
 Full plan in [docs/spec.md](docs/spec.md).
 
+## Art style
+
+Each project has an art style in **Planning → Bible and cast**: detail (simple weekly, standard
+monthly, detailed seinen), faces, backgrounds, line (bold, varied G-pen, scratchy, fine), solid
+blacks and free notes. Pencils and ink follow it on every page; blue lines stay loose
+construction. After the blue stage, the photo reference still decides what things are (garments,
+patterns, which objects are black) while the previous stage decides where they are.
+
 ## Installers
 
 ```sh

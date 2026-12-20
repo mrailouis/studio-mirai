@@ -987,6 +987,7 @@ export function service(
                 tone: r.tone,
                 style: r.style,
                 world: r.world ?? s.project.bible.world,
+                art: r.art ?? s.project.bible.art,
               },
               characters: r.characters,
               poses: r.poses,
@@ -1124,6 +1125,7 @@ export function service(
             runner,
             bin: s.settings.codex,
             poses: s.project.poses,
+            art: s.project.bible.art,
           });
         }
         s.stages = await stages.load(r.page);
@@ -1457,6 +1459,7 @@ export function service(
             runner,
             bin: s.settings.codex,
             poses: s.project.poses,
+            art: s.project.bible.art,
           });
           s.stages = await stages.load(saved.page);
           return s;

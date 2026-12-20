@@ -30,6 +30,7 @@ import { markup } from "./scenes.ts";
 import { render } from "./codex.ts";
 import { align, warp, coversCanvas } from "../imaging/align.ts";
 import * as derive from "../imaging/derive.ts";
+import type { ArtStyle } from "../core/style.ts";
 export type Context = {
   page: Page;
   direction: "rtl" | "ltr";
@@ -41,6 +42,7 @@ export type Context = {
   // swap in a fake renderer for tests
   draw?: typeof render;
   poses?: { id: string; text: string }[];
+  art?: ArtStyle;
 };
 // pages/<page>/stages.json plus pages/<page>/stages/<version>.png
 export class Stages {
@@ -199,6 +201,7 @@ export class Stages {
           edit: !!parent,
           backDerive: r.backDerive,
           hasPrevious: !!prev,
+          art: c.art,
           poseText:
             a?.kind === "pose"
               ? c.poses?.find((p) => p.id === a.pose)?.text

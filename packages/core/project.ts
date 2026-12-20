@@ -1,3 +1,4 @@
+import { artStyle, defaultArtStyle } from "./style.ts";
 import { z } from "zod";
 import { paper } from "./paper.ts";
 import { chapter } from "./plan.ts";
@@ -34,6 +35,7 @@ export const project = z.looseObject({
     world: z
       .looseObject({ setting: z.string(), era: z.string(), rules: strings })
       .default({ setting: "", era: "", rules: [] }),
+    art: artStyle.default(defaultArtStyle),
   }),
   characters: z.array(
     asset.extend({

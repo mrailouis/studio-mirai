@@ -1,3 +1,4 @@
+import { artStyle } from "./style.ts";
 import { z } from "zod";
 import { name, project } from "./project.ts";
 import { sceneCommands, scene } from "./scene.ts";
@@ -254,6 +255,7 @@ export const request = z.discriminatedUnion("type", [
       .optional(),
     characters: project.shape.characters,
     poses: project.shape.poses,
+    art: artStyle.optional(),
   }),
   z.object({ type: z.literal("paperSave"), paper }),
   z.object({ type: z.literal("paperDelete"), id: paperId }),

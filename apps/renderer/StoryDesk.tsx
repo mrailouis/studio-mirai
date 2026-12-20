@@ -1,3 +1,4 @@
+import { defaultArtStyle } from "../../packages/core/style";
 import { useEffect, useMemo, useState } from "react";
 import {
   Sparkles,
@@ -705,6 +706,7 @@ function Bible(props: Props) {
     era: p.bible.world.era,
     rules: p.bible.world.rules.join("\n"),
     characters: p.characters,
+    art: p.bible.art ?? defaultArtStyle(),
   });
   const bibleDraftKey = `mirai:bible-draft:${p.id}`;
   const [d, set] = useState<ReturnType<typeof from>>(() => {
@@ -740,6 +742,7 @@ function Bible(props: Props) {
         .slice(0, 30),
       tone: d.tone,
       style: d.style,
+      art: d.art,
       world: {
         setting: d.setting,
         era: d.era,
@@ -807,6 +810,49 @@ function Bible(props: Props) {
           />
         </label>
       </div>
+      <fieldset className="artStyle">
+        <legend>{t("artStyle")}</legend>
+        <small>{t("artStyleHint")}</small>
+        <div className="grid3">
+          {(
+            [
+              ["detail", ["simple", "standard", "detailed"]],
+              ["faces", ["manga", "semi-real"]],
+              ["backgrounds", ["minimal", "simplified", "full"]],
+              ["line", ["bold", "varied", "scratchy", "fine"]],
+              ["blacks", ["light", "balanced", "heavy"]],
+            ] as const
+          ).map(([k, opts]) => (
+            <label key={k}>
+              {t("art_" + k)}
+              <select
+                aria-label={t("art_" + k)}
+                value={d.art[k]}
+                onChange={(e) =>
+                  set({ ...d, art: { ...d.art, [k]: e.target.value } })
+                }
+              >
+                {opts.map((o) => (
+                  <option key={o} value={o}>
+                    {t("art_" + k + "_" + o)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+        <label>
+          {t("art_notes")}
+          <input
+            value={d.art.notes}
+            maxLength={600}
+            placeholder={t("art_notesHint")}
+            onChange={(e) =>
+              set({ ...d, art: { ...d.art, notes: e.target.value } })
+            }
+          />
+        </label>
+      </fieldset>
       <div className="grid3">
         <label>
           {t("worldSetting")}

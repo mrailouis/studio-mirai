@@ -2,6 +2,12 @@ import { z } from "zod";
 import { mark, type Mark } from "./scene.ts";
 import { inkRules, type Profile } from "./materials.ts";
 import type { Assignment } from "./layout.ts";
+import {
+  styleRules,
+  shadingNote,
+  defaultArtStyle,
+  type ArtStyle,
+} from "./style.ts";
 export const stageNames = ["blue", "graphite", "ink"] as const;
 export type StageName = (typeof stageNames)[number];
 export const stageVersion = z.object({
@@ -90,7 +96,9 @@ export function stagePrompt(o: {
   backDerive: boolean;
   hasPrevious: boolean;
   poseText?: string;
+  art?: ArtStyle;
 }) {
+  const art = o.art ?? defaultArtStyle();
   const frame =
     "One manga panel, " +
     o.size.w +
@@ -105,6 +113,11 @@ export function stagePrompt(o: {
     ...o.people,
     "Keep the scene non-nude and free of explicit sexual activity.",
   ];
+  // the photo reference stays the authority on what things are; the previous stage on where they are
+  const fidelity =
+    o.assignment?.kind === "scene" && o.hasPrevious && !o.backDerive
+      ? "reference.png is the source photo. Take from it what each thing is: garment types and cut (trousers stay trousers, skirts stay skirts), stripes, prints and logos as simple shapes, accessories, and which objects are dark. Dark objects and dark clothing in the photo become solid black (ベタ) or are marked for it. previous.png decides placement and line; the photo decides identity and value."
+      : "";
   const trace =
     "Use previous.png as the composition guide: keep the same canvas, framing, positions and proportions. Retain the subject and real scene objects, but omit all temporary drawing guides and annotations.";
   let body: string[];
@@ -118,8 +131,9 @@ export function stagePrompt(o: {
     body = [
       "Draw clean pencils (下描き) over the attached construction.",
       trace,
+      fidelity,
       "Do not trace construction: erase perspective rays across the sky, horizon extensions, joint circles, face crosshairs and gesture lines. Only draw lines belonging to actual visible objects.",
-      "Simplify into hand-drawn manga: expressive, economical contours, simplified faces, hair, clothing and background shapes. Avoid photorealism, dense texture and excessive small detail; preserve the person's recognisable features and clothing.",
+      ...styleRules(art, "graphite"),
       "Line pencils only: clean contours with the intended line weight, clothing folds, hair flow, faces and background lines. No tonal shading, no hatching, no smudging. Mark areas meant to be solid black with clearly visible × marks and areas meant for tone or grey with a few light diagonal strokes.",
       "Graphite pencil, grayscale on white.",
       describe(o.assignment, o.poseText),
@@ -132,14 +146,23 @@ export function stagePrompt(o: {
       ...(o.hasPrevious && !o.backDerive
         ? [
             trace,
+            fidelity,
             "Drop the × and diagonal marks; turn them into the fills they stand for.",
           ]
         : [describe(o.assignment, o.poseText)]),
-      "Use a clear, simple hand-drawn manga style with varied pen lines, restrained black fills and sparse detail. Avoid photorealistic rendering, dense stippling and fussy textures. Do not ink construction lines, perspective rays, crosshairs, joint circles or other drawing guides.",
+      ...styleRules(art, "ink"),
+      "Do not ink construction lines, perspective rays, crosshairs, joint circles or other drawing guides.",
       "Keep the art edge to edge, without an added white border or blank strip; preserve the framing. Keep each garment clearly identifiable.",
-      ...(o.profile
-        ? inkRules(o.profile)
-        : ["Pure black ink on white with hatching for values."]),
+      ...(o.profile ? inkRules(o.profile) : ["Pure black ink on white."]).map(
+        (l) =>
+          /hatching, cross-hatching and stippling/.test(l)
+            ? "Show values with solid blacks and hatching only; no grey, no screentone. " +
+              shadingNote(art)
+            : l,
+      ),
+      ...(o.profile?.shading === "hatching" || !o.profile
+        ? []
+        : [shadingNote(art)]),
       o.profile?.mode === "digital"
         ? "Crisp, even digital line art."
         : "It should look hand-inked on paper, scanned clean.",
