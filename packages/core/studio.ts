@@ -36,6 +36,14 @@ export const action = z.object({
     .default("suggested"),
 });
 export type Action = z.infer<typeof action>;
+// models often HTML-escape text inside tags
+const unescape = (s: string) =>
+  s
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&amp;/g, "&");
 const attrs = (s: string) =>
   Object.fromEntries(
     [...s.matchAll(/([a-zA-Z]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]),
@@ -51,14 +59,14 @@ export function parseActions(text: string) {
         x[k] !== undefined && /^\d+$/.test(x[k]) ? Number(x[k]) : undefined;
       const r = action.safeParse({
         kind: x.kind,
-        label: label.trim().slice(0, 160) || x.kind,
+        label: unescape(label.trim()).slice(0, 160) || x.kind,
         run: x.run === "now" ? "now" : "suggest",
         step: x.step || undefined,
         index: num("index"),
         page: num("page"),
         pages: num("pages"),
         structure: x.structure || undefined,
-        notes: x.notes || undefined,
+        notes: x.notes ? unescape(x.notes) : undefined,
       });
       if (r.success && valid(r.data)) actions.push(r.data);
       return "";

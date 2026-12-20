@@ -35,6 +35,12 @@ describe("studio chat", () => {
       run: "suggest",
     });
   });
+  it("decodes escaped labels", () => {
+    expect(
+      parseActions('<action kind="proceed" run="now">World &amp; cast</action>')
+        .actions[0].label,
+    ).toBe("World & cast");
+  });
   it("hides half-written tags while streaming", () => {
     expect(visiblePartial("Good idea.\n<act")).toBe("Good idea.");
     expect(visiblePartial('Good.\n<action kind="proceed">Mo')).toBe("Good.");
