@@ -1141,3 +1141,47 @@ progress {
     grid-template-columns: 1fr;
   }
 }
+/* Settings and cast (M8) */
+.bible .editorDesk {
+  border-bottom: var(--rule);
+  padding-bottom: 18px;
+}
+.castBlock {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 10px;
+}
+.castBlock .actions {
+  margin-top: 0;
+  flex-wrap: wrap;
+}
+.castCard {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  border-top: var(--rule);
+  padding-top: 6px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.sheets {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sheetThumb {
+  width: 180px;
+  min-height: 120px;
+  background: #ece9e0;
+  border: var(--rule);
+  display: block;
+}
+.sheetThumb img {
+  width: 100%;
+  display: block;
+}

@@ -113,8 +113,24 @@ export const request = z.discriminatedUnion("type", [
   z.object({ type: z.literal("namePreview"), version: z.uuid() }),
   z.object({ type: z.literal("boardStatus"), chapter: z.uuid() }),
   z.object({
-    type: z.enum(["editorLoad", "editorPitch", "editorScan", "pitchApply"]),
+    type: z.enum([
+      "editorLoad",
+      "editorPitch",
+      "editorScan",
+      "pitchApply",
+      "editorScaffold",
+      "scaffoldApply",
+    ]),
     thread: threadId,
+  }),
+  z.object({
+    type: z.literal("characterSheet"),
+    character: z.string().max(40),
+  }),
+  z.object({
+    type: z.literal("sheetPreview"),
+    character: z.string().max(40),
+    sheet: z.uuid(),
   }),
   z.object({
     type: z.literal("editorSend"),
@@ -126,6 +142,13 @@ export const request = z.discriminatedUnion("type", [
     themes: z.array(z.string().max(80)).max(30),
     tone: z.string().max(400),
     style: z.string().max(1000),
+    world: z
+      .object({
+        setting: z.string().max(1200),
+        era: z.string().max(200),
+        rules: z.array(z.string().max(400)).max(12),
+      })
+      .optional(),
     characters: project.shape.characters,
     poses: project.shape.poses,
   }),

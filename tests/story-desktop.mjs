@@ -11,6 +11,7 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
+import sharp from "sharp";
 const home = await mkdtemp(join(tmpdir(), "mrai story "));
 const plan = {
   title: "Rain on the Roof",
@@ -76,6 +77,53 @@ const plan = {
   ],
 };
 await writeFile(join(home, "plan.json"), JSON.stringify(plan));
+await sharp({
+  create: { width: 300, height: 200, channels: 3, background: "#fff" },
+})
+  .png()
+  .toFile(join(home, "sheet.png"));
+await writeFile(
+  join(home, "scaffold.json"),
+  JSON.stringify({
+    world: {
+      setting: "A rainy coastal town.",
+      era: "Present day",
+      rules: ["No supernatural elements"],
+      locations: [
+        {
+          name: "School roof",
+          description: "Where Aoi waits",
+          look: "water tank, fence",
+        },
+      ],
+      props: [{ name: "Clear umbrella", description: "Haru's" }],
+    },
+    cast: [
+      {
+        name: "Aoi",
+        role: "protagonist",
+        age: "15",
+        height: "152 cm",
+        want: "Return the umbrella",
+        need: "Say what she feels",
+        flaw: "Waits instead of acting",
+        arc: "From waiting to choosing",
+        voice: "Quiet; 一人称 私",
+        look: "short black bob, navy sailor uniform",
+        silhouette: "small frame, big round umbrella",
+        relationships: [],
+      },
+    ],
+    issues: [
+      {
+        severity: "major",
+        issue: "No antagonist",
+        fix: "Give the rain a deadline",
+      },
+    ],
+    strengths: ["Clear image"],
+  }),
+);
 await writeFile(
   join(home, "pitch.json"),
   JSON.stringify({
@@ -130,7 +178,8 @@ if(a.includes('--version'))console.log('2.0.0 (Claude Code)')
 else if(a[0]==='auth')console.log(JSON.stringify({loggedIn:true}))
 else{let i='';process.stdin.on('data',d=>i+=d).on('end',()=>{fs.writeFileSync('stdin-seen.md',i);fs.writeFileSync('args-seen.json',JSON.stringify(a))
 const out=(o)=>console.log(JSON.stringify(o))
-if(i.startsWith('Draft the'))out({type:'result',is_error:false,result:'',session_id:'fake-session',structured_output:JSON.parse(fs.readFileSync(process.env.FIXTURE_PITCH,'utf8')),total_cost_usd:0})
+if(i.startsWith('Draft the settings'))out({type:'result',is_error:false,result:'',session_id:'fake-settings',structured_output:JSON.parse(fs.readFileSync(process.env.FIXTURE_SCAFFOLD,'utf8')),total_cost_usd:0})
+else if(i.startsWith('Draft the'))out({type:'result',is_error:false,result:'',session_id:'fake-session',structured_output:JSON.parse(fs.readFileSync(process.env.FIXTURE_PITCH,'utf8')),total_cost_usd:0})
 else if(i.includes('storyboard writer'))out({type:'result',is_error:false,result:'ok',structured_output:JSON.parse(fs.readFileSync(process.env.FIXTURE_PLAN,'utf8')),total_cost_usd:0})
 else{const reply='**What works:** the umbrella image.\\n\\n- Fatal: nothing stops her.\\n- Major: this is close to [Kimi ni Todoke](https://anilist.co/manga/33378).'
 for(const w of reply.match(/.{1,12}/gs))out({type:'stream_event',event:{type:'content_block_delta',delta:{type:'text_delta',text:w}}})
@@ -144,7 +193,7 @@ await writeFile(
 const fs=require('node:fs')
 if(process.argv.includes('--version'))console.log('codex fixture')
 else if(process.argv.includes('status'))console.log('Logged in')
-else{fs.copyFileSync('inputs/frames.png','out/generated.png');fs.writeFileSync('result.md','ok')}
+else{fs.copyFileSync(fs.existsSync('inputs/frames.png')?'inputs/frames.png':process.env.FIXTURE_IMG,'out/generated.png');fs.writeFileSync('result.md','ok')}
 `,
 );
 await chmod(claude, 0o755);
@@ -158,6 +207,8 @@ const app = await _electron.launch({
     CODEX_BIN: codex,
     FIXTURE_PLAN: join(home, "plan.json"),
     FIXTURE_PITCH: join(home, "pitch.json"),
+    FIXTURE_SCAFFOLD: join(home, "scaffold.json"),
+    FIXTURE_IMG: join(home, "sheet.png"),
   },
 });
 const shots = process.env.MRAI_SHOTS;
@@ -194,11 +245,25 @@ try {
   );
   // bible and cast
   await story.getByRole("tab", { name: "Bible and cast" }).click();
-  await story.getByLabel("Tone").fill("quiet, melancholy");
-  await click("Add character");
-  await story.getByLabel("Name", { exact: true }).fill("Aoi");
-  await story.getByLabel("Look").fill("short black bob, navy sailor uniform");
+  // settings conversation → drafted world and cast → applied to the bible
+  await story
+    .getByLabel("Message to the editor")
+    .fill("A shy first-year and the senior who lent her an umbrella.");
+  await click("Send");
+  await story.locator(".msg.editor").first().waitFor();
+  await click("Draft world + cast");
+  await story.getByText(/Major · No antagonist/).waitFor();
+  await click("Use this world and cast");
+  await story.locator(".castBlock").filter({ hasText: "Aoi" }).waitFor();
+  await story.getByLabel("Tone", { exact: true }).fill("quiet, melancholy");
   await click("Save bible and cast");
+  await story.getByRole("button", { name: "Saved", exact: true }).waitFor();
+  await story
+    .locator(".castBlock")
+    .first()
+    .getByRole("button", { name: "Reference sheet · Codex" })
+    .click();
+  await story.locator(".castBlock .sheetThumb img").first().waitFor();
   // poses
   await story.getByRole("tab", { name: "Poses" }).click();
   await click("Add 18 preset poses");
@@ -249,6 +314,10 @@ try {
     project.characters[0].look,
     "short black bob, navy sailor uniform",
   );
+  assert.equal(project.characters[0].details.flaw, "Waits instead of acting");
+  assert.equal(project.characters[0].sheets.length, 1);
+  assert.equal(project.bible.world.rules[0], "No supernatural elements");
+  assert.equal(project.locations[0].name, "School roof");
   assert.equal(project.poses.length, 18);
   const jobs = join(folder, "jobs");
   const planDir = (await readdir(jobs)).find((d) => d.includes("-plan-"));

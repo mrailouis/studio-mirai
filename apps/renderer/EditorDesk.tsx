@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Send, FileText, Search, Check } from "lucide-react";
 import type { Bridge, Request, State } from "../../packages/core/ipc";
 import type { Pitch } from "../../packages/core/editor";
+import type { Scaffold } from "../../packages/core/scaffold";
 import i18n from "../../packages/i18n";
 const t = (k: string, v: Record<string, unknown> = {}) =>
   String(i18n.t(k, v as never));
@@ -190,8 +191,108 @@ function PitchCard({
     </article>
   );
 }
-export function EditorDesk({ s, call, busy }: Props) {
-  const id = "concept";
+function ScaffoldCard({
+  sc,
+  apply,
+  busy,
+}: {
+  sc: Scaffold;
+  apply: () => void;
+  busy: boolean;
+}) {
+  const order = { fatal: 0, major: 1, minor: 2 } as const;
+  return (
+    <article className="pitch">
+      <h3>{t("worldAndCast")}</h3>
+      <p>{sc.world.setting}</p>
+      {sc.world.era && <small>{sc.world.era}</small>}
+      {sc.world.rules.length > 0 && (
+        <>
+          <h4>{t("worldRules")}</h4>
+          <ul>
+            {sc.world.rules.map((r, i) => (
+              <li key={i}>{r}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <h4>{t("risks")}</h4>
+      <ul className="risks">
+        {[...sc.issues]
+          .sort((a, b) => order[a.severity] - order[b.severity])
+          .map((r, i) => (
+            <li key={i} className={r.severity}>
+              <strong>
+                {t("sev_" + r.severity)} · {r.issue}
+              </strong>
+              <span className="fix">→ {r.fix}</span>
+            </li>
+          ))}
+      </ul>
+      <h4>{t("cast")}</h4>
+      {sc.cast.map((c) => (
+        <div key={c.name} className="castCard">
+          <strong>
+            {c.name} · {t("role_c_" + c.role)}
+          </strong>
+          <small>{[c.age, c.height].filter(Boolean).join(" · ")}</small>
+          <span>
+            {t("wants")}: {c.want}
+          </span>
+          <span>
+            {t("needs")}: {c.need}
+          </span>
+          <span>
+            {t("flaw")}: {c.flaw}
+          </span>
+          <span>
+            {t("voice")}: {c.voice}
+          </span>
+          <span>
+            {t("look")}: {c.look}
+          </span>
+          <span>
+            {t("silhouette")}: {c.silhouette}
+          </span>
+        </div>
+      ))}
+      {sc.world.locations.length > 0 && (
+        <>
+          <h4>{t("locations")}</h4>
+          <ul>
+            {sc.world.locations.map((l) => (
+              <li key={l.name}>
+                <strong>{l.name}</strong> · {l.description}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {sc.strengths.length > 0 && (
+        <>
+          <h4>{t("strengths")}</h4>
+          <ul>
+            {sc.strengths.map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <button className="primary" disabled={busy} onClick={apply}>
+        <Check />
+        {t("applyScaffold")}
+      </button>
+    </article>
+  );
+}
+export function EditorDesk({
+  s,
+  call,
+  busy,
+  thread = "concept",
+}: Props & { thread?: "concept" | "settings" }) {
+  const id = thread;
+  const concept = thread === "concept";
   const [text, write] = useState("");
   const ed = s.editor?.thread.id === id ? s.editor : undefined;
   const jobs = s.jobs.filter((j) => j.label?.endsWith("|" + id));
@@ -211,7 +312,9 @@ export function EditorDesk({ s, call, busy }: Props) {
   return (
     <div className="editorDesk">
       <div className="chat">
-        <p className="chatIntro">{t("editorIntro")}</p>
+        <p className="chatIntro">
+          {t(concept ? "editorIntro" : "settingsIntro")}
+        </p>
         <div className="messages" aria-live="polite">
           {messages.map((m, i) => (
             <div key={i} className={"msg " + m.role}>
@@ -267,7 +370,13 @@ export function EditorDesk({ s, call, busy }: Props) {
             maxLength={8000}
             value={text}
             aria-label={t("messageEditor")}
-            placeholder={t(messages.length ? "replyHint" : "firstMessageHint")}
+            placeholder={t(
+              messages.length
+                ? "replyHint"
+                : concept
+                  ? "firstMessageHint"
+                  : "settingsFirstHint",
+            )}
             onChange={(e) => write(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
@@ -282,28 +391,51 @@ export function EditorDesk({ s, call, busy }: Props) {
               <Send />
               {t("send")}
             </button>
-            <button
-              type="button"
-              disabled={busy || !!running || !ed?.thread.session}
-              onClick={() => call({ type: "editorPitch", thread: id })}
-            >
-              <FileText />
-              {t("draftPitch")}
-            </button>
-            <button
-              type="button"
-              disabled={busy || !!running || !ed?.thread.session}
-              onClick={() => call({ type: "editorScan", thread: id })}
-            >
-              <Search />
-              {t("scanMarket")}
-            </button>
+            {concept ? (
+              <>
+                <button
+                  type="button"
+                  disabled={busy || !!running || !ed?.thread.session}
+                  onClick={() => call({ type: "editorPitch", thread: id })}
+                >
+                  <FileText />
+                  {t("draftPitch")}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || !!running || !ed?.thread.session}
+                  onClick={() => call({ type: "editorScan", thread: id })}
+                >
+                  <Search />
+                  {t("scanMarket")}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled={busy || !!running || !ed?.thread.session}
+                onClick={() => call({ type: "editorScaffold", thread: id })}
+              >
+                <FileText />
+                {t("draftScaffold")}
+              </button>
+            )}
           </div>
           <small>{t("editorCostNote")}</small>
         </form>
       </div>
       <aside className="editorSide">
-        {ed?.thread.pitch ? (
+        {!concept ? (
+          ed?.thread.scaffold ? (
+            <ScaffoldCard
+              sc={ed.thread.scaffold as unknown as Scaffold}
+              busy={busy}
+              apply={() => call({ type: "scaffoldApply", thread: id })}
+            />
+          ) : (
+            <p className="emptyStage">{t("noScaffoldYet")}</p>
+          )
+        ) : ed?.thread.pitch ? (
           <PitchCard
             p={ed.thread.pitch}
             busy={busy}
@@ -312,10 +444,10 @@ export function EditorDesk({ s, call, busy }: Props) {
         ) : (
           <p className="emptyStage">{t("noPitchYet")}</p>
         )}
-        <h3>{t("library")}</h3>
-        {!ed?.library.length && <small>{t("libraryEmpty")}</small>}
+        {concept && <h3>{t("library")}</h3>}
+        {concept && !ed?.library.length && <small>{t("libraryEmpty")}</small>}
         <ul className="library">
-          {ed?.library.map((r) => (
+          {(concept ? (ed?.library ?? []) : []).map((r) => (
             <li key={r.id}>
               <a href={r.url} target="_blank" rel="noreferrer">
                 {r.title}

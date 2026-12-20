@@ -165,7 +165,13 @@ function App() {
   useEffect(() => {
     const stop = api.listen((value) => {
       const item = job.parse(value);
-      if ((item.scene || item.chapter) && item.status === "complete") {
+      if (
+        (item.scene ||
+          item.chapter ||
+          item.label?.startsWith("sheet|") ||
+          item.label?.startsWith("scaffold|")) &&
+        item.status === "complete"
+      ) {
         void api
           .call({ type: "load" })
           .then((result) =>
@@ -402,11 +408,20 @@ function App() {
                     <article key={j.id}>
                       <div className="line">
                         <strong>
-                          {j.chapter
-                            ? t(j.label === "plan" ? "jobPlan" : "jobName")
-                            : j.page
-                              ? t("stage_" + (j.label?.split("|")[0] ?? "job"))
-                              : t(j.scene ? "scenes" : "proof")}
+                          {j.label?.startsWith("sheet|")
+                            ? t("jobSheet")
+                            : /^(editor|pitch|scan|scaffold)\|/.test(
+                                  j.label ?? "",
+                                )
+                              ? t("jobEditor")
+                              : j.chapter
+                                ? t(j.label === "plan" ? "jobPlan" : "jobName")
+                                : j.page
+                                  ? t(
+                                      "stage_" +
+                                        (j.label?.split("|")[0] ?? "job"),
+                                    )
+                                  : t(j.scene ? "scenes" : "proof")}
                         </strong>
                         <span role="status">
                           {t(j.status)} · {j.progress}%

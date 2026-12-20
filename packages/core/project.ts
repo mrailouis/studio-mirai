@@ -31,6 +31,9 @@ export const project = z.looseObject({
     themes: strings,
     tone: z.string(),
     style: z.string(),
+    world: z
+      .looseObject({ setting: z.string(), era: z.string(), rules: strings })
+      .default({ setting: "", era: "", rules: [] }),
   }),
   characters: z.array(
     asset.extend({
@@ -39,9 +42,18 @@ export const project = z.looseObject({
       look: z.string().max(1000).default(""),
       expressions: strings,
       outfits: strings,
+      // structured fields from the settings scaffold (role, want, need, flaw, arc, voice …)
+      details: z.looseObject({}).optional(),
+      // AI reference sheets (characters/<id>/<sheet>.png), for the artist to redraw
+      sheets: z.array(z.uuid()).max(40).default([]),
     }),
   ),
-  locations: z.array(asset),
+  locations: z.array(
+    asset.extend({
+      description: z.string().max(600).default(""),
+      look: z.string().max(600).default(""),
+    }),
+  ),
   props: z.array(asset),
   poses: z.array(
     asset.extend({ tags: strings, text: z.string().max(600).default("") }),

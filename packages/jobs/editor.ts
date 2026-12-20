@@ -14,6 +14,11 @@ import {
   type Thread,
   type Reference,
 } from "../core/editor.ts";
+import {
+  scaffold,
+  scaffoldJsonSchema,
+  scaffoldRequest,
+} from "../core/scaffold.ts";
 import type { Runner, Task } from "./runner.ts";
 import { runClaude } from "./claude.ts";
 type Ask = typeof runClaude;
@@ -143,7 +148,17 @@ export class Editor {
   }
   async thread(
     id: string,
-    stage: Thread["stage"] = "concept",
+    // a thread named after a stage (e.g. "settings") is that stage's conversation
+    stage: Thread["stage"] = ([
+      "concept",
+      "settings",
+      "route",
+      "plot",
+      "name",
+      "pages",
+    ].includes(id)
+      ? id
+      : "concept") as Thread["stage"],
   ): Promise<Thread> {
     const f = this.file(id);
     if (await lstat(f).catch(() => null))
@@ -154,6 +169,7 @@ export class Editor {
       session: null,
       messages: [],
       pitch: null,
+      scaffold: null,
       updated: new Date().toISOString(),
     };
   }
@@ -270,6 +286,47 @@ export class Editor {
         await this.save({
           ...now,
           pitch: p,
+          session: r.session ?? now.session,
+        });
+      },
+    });
+  }
+  /** The editor drafts the world and cast, with its critique, from the settings conversation. */
+  async draftScaffold(
+    id: string,
+    brief: string,
+    runner: Runner,
+    bin: string,
+    ask: Ask = runClaude,
+  ) {
+    const t = await this.thread(id, "settings");
+    if (!t.session) throw Error("Talk to the editor first");
+    await runner.enqueue({
+      kind: "chat",
+      label: "scaffold|" + id,
+      expect: "out/result.json",
+      request: { type: "editorScaffold", thread: id },
+      run: async (task: Task) => {
+        const r = await ask({
+          task,
+          override: bin,
+          prompt: scaffoldRequest,
+          system: brief,
+          tools: WEB,
+          resume: t.session,
+          persist: true,
+          schema: scaffoldJsonSchema(),
+          onText: (x) => task.stream?.(x),
+        });
+        const sc = scaffold.parse(r.structured);
+        await writeFile(
+          join(task.dir, "out", "result.json"),
+          JSON.stringify(sc, null, 2),
+        );
+        const now = await this.thread(id, "settings");
+        await this.save({
+          ...now,
+          scaffold: sc,
           session: r.session ?? now.session,
         });
       },

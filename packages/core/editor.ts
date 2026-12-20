@@ -79,6 +79,8 @@ export const thread = z.object({
   session: z.string().max(80).nullable(),
   messages: z.array(message).max(400),
   pitch: pitch.nullable(),
+  // settings stage: the drafted world and cast (schema in scaffold.ts, kept loose here)
+  scaffold: z.looseObject({}).nullable().default(null),
   updated: z.string(),
 });
 export type Thread = z.infer<typeof thread>;

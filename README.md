@@ -16,6 +16,7 @@ Electron + React + TypeScript. English and Japanese UI.
 - [x] M5 studio identity and printed templates
 - [x] M6 story planning: bible, cast, poses, Claude chapter planner, name thumbnails, board
 - [x] M7 editor agent: concept chat with live market search, 企画書 with scores and ranked risks, reference library
+- [x] M8 settings and cast: editor conversation, drafted world + cast with critique, character details, AI reference sheets
 
 Full plan in [docs/spec.md](docs/spec.md).
 
@@ -88,6 +89,16 @@ magazines and contests with page counts, close titles, ranked risks, strengths a
 (5 is an average submission), with a verdict. **Scan the market** fills a reference library of
 similar published manga from AniList (metadata only, no pages). **Use this 企画書** copies the
 premise, themes and tone into the story bible.
+
+## Settings and cast (設定)
+
+**Bible and cast** opens with a second editor conversation for the world and characters. **Draft
+world + cast** returns a setting, era, world rules, locations, props and a full cast (role, age,
+height, want vs need, flaw, arc, voice with 一人称, look, silhouette, relationships), plus the
+editor's critique of it: duplicate roles, flawless leads, look-alike silhouettes, rules that kill
+tension, anything too close to an existing manga. **Use this world and cast** merges it into the
+bible without overwriting what you wrote. **Reference sheet · Codex** draws a turnaround and six
+expressions per character, as reference to redraw, never as final art.
 
 ## Story and planning
 

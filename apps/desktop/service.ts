@@ -27,6 +27,11 @@ import { Planning, type ProjectView } from "../../packages/jobs/planning.ts";
 import { Editor } from "../../packages/jobs/editor.ts";
 import { editorBrief } from "../../packages/core/editor.ts";
 import {
+  scaffold as scaffoldSchema,
+  mergeCast,
+} from "../../packages/core/scaffold.ts";
+import { Characters } from "../../packages/jobs/characters.ts";
+import {
   templateForCount,
   shotText,
   chapterPage,
@@ -62,7 +67,8 @@ export function service(
     pages: Pages | undefined,
     stages: Stages | undefined,
     planning: Planning | undefined,
-    editor: Editor | undefined;
+    editor: Editor | undefined,
+    characters: Characters | undefined;
   let runner: Runner | undefined,
     original = "",
     loaded = false;
@@ -179,7 +185,9 @@ export function service(
         r.type === "editorSend" ||
         r.type === "editorPitch" ||
         r.type === "editorScan" ||
-        r.type === "pitchApply"
+        r.type === "pitchApply" ||
+        r.type === "editorScaffold" ||
+        r.type === "scaffoldApply"
       ) {
         if (!s.project || !editor || !runner) return { ...s, error: "invalid" };
         const t = await editor.thread(r.thread);
@@ -227,6 +235,70 @@ export function service(
         } else if (r.type === "editorScan") {
           if (busy) return { ...s, error: "busy" };
           await editor.scan(r.thread, await brief(), runner, s.settings.claude);
+        } else if (r.type === "editorScaffold") {
+          if (busy) return { ...s, error: "busy" };
+          await editor.draftScaffold(
+            r.thread,
+            await brief(),
+            runner,
+            s.settings.claude,
+          );
+        } else if (r.type === "scaffoldApply") {
+          if (!t.scaffold) return { ...s, error: "invalid" };
+          const sc = scaffoldSchema.parse(t.scaffold);
+          const locations = [...s.project.locations];
+          for (const l of sc.world.locations) {
+            const hit = locations.find(
+              (x) => x.name.toLowerCase() === l.name.toLowerCase(),
+            );
+            if (hit)
+              Object.assign(hit, {
+                description: hit.description || l.description,
+                look: hit.look || l.look,
+              });
+            else
+              locations.push({
+                id: crypto.randomUUID(),
+                name: l.name,
+                images: [],
+                description: l.description,
+                look: l.look,
+              });
+          }
+          if (
+            !(await writeProject({
+              ...s.project,
+              bible: {
+                ...s.project.bible,
+                world: {
+                  setting: sc.world.setting,
+                  era: sc.world.era,
+                  rules: sc.world.rules,
+                },
+              },
+              characters: mergeCast(s.project.characters, sc.cast, () =>
+                crypto.randomUUID(),
+              ),
+              locations,
+              props: [
+                ...s.project.props,
+                ...sc.world.props
+                  .filter(
+                    (p) =>
+                      !s.project!.props.some(
+                        (x) => x.name.toLowerCase() === p.name.toLowerCase(),
+                      ),
+                  )
+                  .map((p) => ({
+                    id: crypto.randomUUID(),
+                    name: p.name,
+                    images: [],
+                    description: p.description,
+                  })),
+              ],
+            }))
+          )
+            return { ...s, error: "conflict" };
         } else if (r.type === "pitchApply") {
           if (!t.pitch) return { ...s, error: "invalid" };
           const p = t.pitch;
@@ -251,6 +323,50 @@ export function service(
             library: await editor.library(),
           },
         };
+      }
+      if (r.type === "characterSheet" || r.type === "sheetPreview") {
+        if (!s.project || !characters || !runner)
+          return { ...s, error: "invalid" };
+        if (r.type === "sheetPreview")
+          return {
+            ...s,
+            preview: await characters.preview(r.character, r.sheet),
+          };
+        const c = s.project.characters.find((x) => x.id === r.character);
+        if (!c) return { ...s, error: "invalid" };
+        const d = (c.details ?? {}) as {
+          silhouette?: string;
+          age?: string;
+          height?: string;
+        };
+        await characters.draw(
+          {
+            id: c.id,
+            name: c.name,
+            look: c.look,
+            silhouette: d.silhouette,
+            age: d.age,
+            height: d.height,
+          },
+          s.project.bible.style,
+          runner,
+          s.settings.codex,
+          async (sheet) => {
+            const p = s.project!;
+            if (
+              !(await writeProject({
+                ...p,
+                characters: p.characters.map((x) =>
+                  x.id === c.id
+                    ? { ...x, sheets: [...x.sheets, sheet].slice(-40) }
+                    : x,
+                ),
+              }))
+            )
+              throw Error("Project changed on disk");
+          },
+        );
+        return s;
       }
       if (
         r.type === "chapterPlan" ||
@@ -296,6 +412,7 @@ export function service(
                 themes: r.themes,
                 tone: r.tone,
                 style: r.style,
+                world: r.world ?? s.project.bible.world,
               },
               characters: r.characters,
               poses: r.poses,
@@ -653,7 +770,7 @@ export function service(
           return { ...s, error: "invalid" };
         if (
           previous?.label &&
-          /^(editor|pitch|scan)\|/.test(previous.label) &&
+          /^(editor|pitch|scan|scaffold)\|/.test(previous.label) &&
           s.folder
         ) {
           const saved = JSON.parse(
@@ -749,6 +866,7 @@ export function service(
           stages = undefined;
           planning = undefined;
           editor = undefined;
+          characters = undefined;
           delete s.stages;
           delete s.scenes;
           delete s.pages;
@@ -815,6 +933,7 @@ export function service(
         pages = sheets;
         planning = new Planning(folder);
         editor = new Editor(join(folder, "editor"));
+        characters = new Characters(join(folder, "bible", "characters"));
         stages = new Stages(join(folder, "pages"));
         delete s.stages;
         s.pages = sheets.all;

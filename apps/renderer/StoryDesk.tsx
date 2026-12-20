@@ -19,6 +19,7 @@ import {
 import { newPage, layout, bbox, type Page } from "../../packages/core/layout";
 import i18n from "../../packages/i18n";
 import { EditorDesk } from "./EditorDesk";
+import { roles } from "../../packages/core/scaffold";
 const t = (k: string, v: Record<string, unknown> = {}) =>
   String(i18n.t(k, v as never));
 type Props = {
@@ -502,14 +503,63 @@ function Chapters(props: Props) {
     </div>
   );
 }
-function Bible({ s, call, busy }: Props) {
+const detailKeys = [
+  "age",
+  "height",
+  "want",
+  "need",
+  "flaw",
+  "arc",
+  "voice",
+  "silhouette",
+] as const;
+type Details = Partial<Record<(typeof detailKeys)[number] | "role", string>>;
+function SheetThumb({
+  api,
+  character,
+  sheet,
+}: {
+  api: Bridge;
+  character: string;
+  sheet: string;
+}) {
+  const [url, set] = useState("");
+  useEffect(() => {
+    void api
+      .call({ type: "sheetPreview", character, sheet })
+      .then((r) => set(r.preview ?? ""))
+      .catch(() => {});
+  }, [sheet]);
+  return url ? (
+    <a href={url} target="_blank" rel="noreferrer" className="sheetThumb">
+      <img src={url} alt={t("refSheet")} />
+    </a>
+  ) : (
+    <span className="sheetThumb" />
+  );
+}
+function Bible(props: Props) {
+  const { s, call, busy, api } = props;
   const p = s.project!;
-  const [d, set] = useState({
+  const from = () => ({
     themes: p.bible.themes.join(", "),
     tone: p.bible.tone,
     style: p.bible.style,
+    setting: p.bible.world.setting,
+    era: p.bible.world.era,
+    rules: p.bible.world.rules.join("\n"),
     characters: p.characters,
   });
+  const [d, set] = useState(from);
+  const [saved, setSaved] = useState(from);
+  const dirty = JSON.stringify(d) !== JSON.stringify(saved);
+  // the scaffold or a finished sheet changed the project: refresh unless mid-edit
+  const key = JSON.stringify([p.bible, p.characters]);
+  useEffect(() => {
+    const next = from();
+    setSaved(next);
+    if (!dirty) set(next);
+  }, [key]);
   const save = () =>
     call({
       type: "bibleSave",
@@ -520,16 +570,37 @@ function Bible({ s, call, busy }: Props) {
         .slice(0, 30),
       tone: d.tone,
       style: d.style,
+      world: {
+        setting: d.setting,
+        era: d.era,
+        rules: d.rules
+          .split("\n")
+          .map((x) => x.trim())
+          .filter(Boolean)
+          .slice(0, 12),
+      },
       characters: d.characters,
       poses: p.poses,
     });
-  const ch = (i: number, k: "name" | "profile" | "look", v: string) =>
+  const ch = (i: number, patch: Partial<(typeof d.characters)[number]>) =>
     set({
       ...d,
-      characters: d.characters.map((c, j) => (j === i ? { ...c, [k]: v } : c)),
+      characters: d.characters.map((c, j) =>
+        j === i ? { ...c, ...patch } : c,
+      ),
     });
+  const det = (i: number, k: keyof Details, v: string) =>
+    ch(i, {
+      details: { ...((d.characters[i].details ?? {}) as Details), [k]: v },
+    });
+  const sheetJobs = s.jobs.filter(
+    (j) =>
+      j.label?.startsWith("sheet|") && ["queued", "running"].includes(j.status),
+  );
   return (
     <div className="bible">
+      <EditorDesk {...props} thread="settings" />
+      <h3>{t("bibleTitle")}</h3>
       <div className="grid3">
         <label>
           {t("themes")}
@@ -556,49 +627,159 @@ function Bible({ s, call, busy }: Props) {
           />
         </label>
       </div>
+      <div className="grid3">
+        <label>
+          {t("worldSetting")}
+          <textarea
+            rows={3}
+            maxLength={1200}
+            value={d.setting}
+            onChange={(e) => set({ ...d, setting: e.target.value })}
+          />
+        </label>
+        <label>
+          {t("worldEra")}
+          <input
+            value={d.era}
+            maxLength={200}
+            onChange={(e) => set({ ...d, era: e.target.value })}
+          />
+        </label>
+        <label>
+          {t("worldRules")}
+          <textarea
+            rows={3}
+            value={d.rules}
+            onChange={(e) => set({ ...d, rules: e.target.value })}
+            placeholder={t("oneRulePerLine")}
+          />
+        </label>
+      </div>
       <h3>{t("cast")}</h3>
-      {d.characters.map((c, i) => (
-        <fieldset key={c.id} className="toolGroup castRow">
-          <legend>{c.name || t("newCharacter")}</legend>
-          <label>
-            {t("charName")}
-            <input
-              value={c.name}
-              maxLength={60}
-              onChange={(e) => ch(i, "name", e.target.value)}
-            />
-          </label>
-          <label>
-            {t("profile")}
-            <textarea
-              rows={2}
-              maxLength={2000}
-              value={c.profile}
-              onChange={(e) => ch(i, "profile", e.target.value)}
-              placeholder={t("profileHint")}
-            />
-          </label>
-          <label>
-            {t("look")}
-            <textarea
-              rows={2}
-              maxLength={1000}
-              value={c.look}
-              onChange={(e) => ch(i, "look", e.target.value)}
-              placeholder={t("lookHint")}
-            />
-          </label>
-          <button
-            className="icon"
-            aria-label={t("remove")}
-            onClick={() =>
-              set({ ...d, characters: d.characters.filter((_, j) => j !== i) })
-            }
-          >
-            <Trash2 />
-          </button>
-        </fieldset>
-      ))}
+      {d.characters.map((c, i) => {
+        const x = (c.details ?? {}) as Details;
+        const drawing = sheetJobs.find((j) => j.label === "sheet|" + c.id);
+        return (
+          <fieldset key={c.id} className="toolGroup castBlock">
+            <legend>{c.name || t("newCharacter")}</legend>
+            <div className="grid3">
+              <label>
+                {t("charName")}
+                <input
+                  value={c.name}
+                  maxLength={60}
+                  onChange={(e) => ch(i, { name: e.target.value })}
+                />
+              </label>
+              <label>
+                {t("charRole")}
+                <select
+                  value={x.role ?? ""}
+                  onChange={(e) => det(i, "role", e.target.value)}
+                >
+                  <option value="">—</option>
+                  {roles.map((r) => (
+                    <option key={r} value={r}>
+                      {t("role_c_" + r)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t("ageHeight")}
+                <span className="pair">
+                  <input
+                    aria-label={t("age")}
+                    value={x.age ?? ""}
+                    maxLength={30}
+                    onChange={(e) => det(i, "age", e.target.value)}
+                  />
+                  <input
+                    aria-label={t("height")}
+                    value={x.height ?? ""}
+                    maxLength={30}
+                    onChange={(e) => det(i, "height", e.target.value)}
+                  />
+                </span>
+              </label>
+            </div>
+            <div className="grid3">
+              {(
+                ["want", "need", "flaw", "arc", "voice", "silhouette"] as const
+              ).map((k) => (
+                <label key={k}>
+                  {t(k === "want" ? "wants" : k === "need" ? "needs" : k)}
+                  <textarea
+                    rows={2}
+                    maxLength={600}
+                    value={x[k] ?? ""}
+                    onChange={(e) => det(i, k, e.target.value)}
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="grid2">
+              <label>
+                {t("profile")}
+                <textarea
+                  rows={2}
+                  maxLength={2000}
+                  value={c.profile}
+                  onChange={(e) => ch(i, { profile: e.target.value })}
+                  placeholder={t("profileHint")}
+                />
+              </label>
+              <label>
+                {t("look")}
+                <textarea
+                  rows={2}
+                  maxLength={1000}
+                  value={c.look}
+                  onChange={(e) => ch(i, { look: e.target.value })}
+                  placeholder={t("lookHint")}
+                />
+              </label>
+            </div>
+            <div className="sheets">
+              {c.sheets.map((sh) => (
+                <SheetThumb key={sh} api={api} character={c.id} sheet={sh} />
+              ))}
+            </div>
+            <div className="actions">
+              <button
+                disabled={
+                  busy ||
+                  dirty ||
+                  !!drawing ||
+                  !c.look.trim() ||
+                  !p.characters.some((y) => y.id === c.id)
+                }
+                onClick={() =>
+                  call({ type: "characterSheet", character: c.id })
+                }
+              >
+                <Sparkles />
+                {drawing
+                  ? t(drawing.status) + " · " + drawing.progress + "%"
+                  : t("drawSheet")}
+              </button>
+              <small>{t("sheetReferenceNote")}</small>
+              <button
+                className="icon"
+                aria-label={t("remove")}
+                onClick={() =>
+                  set({
+                    ...d,
+                    characters: d.characters.filter((_, j) => j !== i),
+                  })
+                }
+              >
+                <Trash2 />
+              </button>
+            </div>
+          </fieldset>
+        );
+      })}
       <div className="actions">
         <button
           onClick={() =>
@@ -612,6 +793,7 @@ function Bible({ s, call, busy }: Props) {
                   images: [],
                   profile: "",
                   look: "",
+                  sheets: [],
                   expressions: [],
                   outfits: [],
                 },
@@ -622,9 +804,9 @@ function Bible({ s, call, busy }: Props) {
           <Plus />
           {t("addCharacter")}
         </button>
-        <button className="primary" disabled={busy} onClick={save}>
+        <button className="primary" disabled={busy || !dirty} onClick={save}>
           <Check />
-          {t("saveBible")}
+          {t(dirty ? "saveBible" : "saved")}
         </button>
       </div>
     </div>
