@@ -91,6 +91,14 @@ export type DocInput = {
       number: number;
       purpose: string;
       nameOk: boolean;
+      pins?: {
+        x: number;
+        y: number;
+        panel: number | null;
+        text: string;
+        done: boolean;
+      }[];
+      pageNote?: string;
       panels: {
         action: string;
         dialogue: { speaker: string; text: string }[];
@@ -260,7 +268,18 @@ export function generatedDocs(p: DocInput): Doc[] {
                         ? `\n   - SFX: ${(x.sfx ?? []).join(" ")}`
                         : ""),
                   )
-                  .join("\n"),
+                  .join("\n") +
+                // the author's review notes from the reader
+                (pg.pageNote ? `\n\n**Page note:** ${pg.pageNote}` : "") +
+                ((pg.pins ?? []).length
+                  ? "\n\n**Notes:**\n" +
+                    (pg.pins ?? [])
+                      .map(
+                        (n, i) =>
+                          `${i + 1}. ${n.done ? "[done] " : ""}${n.panel ? "Panel " + n.panel + ": " : ""}${n.text || "(empty)"}`,
+                      )
+                      .join("\n")
+                  : ""),
             )
             .join("\n\n"),
         ch.reviews.length

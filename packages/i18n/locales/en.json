@@ -904,5 +904,20 @@
   "askImages": "Ask before drawing images",
   "chapterTitled": "Chapter {n}: {title}",
   "messagesCount": "{n, plural, one {# message} other {# messages}}",
-  "fromVersion": "from {name}"
+  "fromVersion": "from {name}",
+  "read": "Read",
+  "readerTitle": "Storyboard reader",
+  "readerPin": "Pin {n}",
+  "readerPageNote": "Page note",
+  "readerPageNoteHint": "Notes for the whole page",
+  "readerPinHint": "What should change here?",
+  "readerNoPanel": "Outside the panels",
+  "readerResolve": "Mark done",
+  "readerReopen": "Reopen",
+  "readerShow": "Show",
+  "readerSpread": "Pages {a}–{b} of {total}",
+  "readerOpen": "{n} open notes",
+  "readerNext": "Next spread",
+  "readerPrev": "Previous spread",
+  "readerHint": "Click a page to pin a note to a panel. Arrow keys turn pages."
 }

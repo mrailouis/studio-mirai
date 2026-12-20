@@ -1462,7 +1462,8 @@ export function service(
         r.type === "bibleSave" ||
         r.type === "chapterReview" ||
         r.type === "nameReview" ||
-        r.type === "nameOk"
+        r.type === "nameOk" ||
+        r.type === "pageNotes"
       ) {
         if (!s.project || !planning || !pages || !runner)
           return { ...s, error: "invalid" };
@@ -1541,6 +1542,19 @@ export function service(
               plannerFor(s.settings.planner),
             );
           }
+          return s;
+        }
+        if (r.type === "pageNotes") {
+          const c = chapterOf(r.chapter);
+          if (!c.pages.some((x) => x.id === r.page))
+            return { ...s, error: "invalid" };
+          await putChapter(
+            withPage(c, r.page, (x) => ({
+              ...x,
+              pins: r.pins,
+              pageNote: r.pageNote,
+            })),
+          );
           return s;
         }
         if (r.type === "nameOk") {

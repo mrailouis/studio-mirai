@@ -61,6 +61,23 @@ export const chapterPage = plannedPage.extend({
   nameMedium: z.record(z.string(), z.enum(["blue", "pencil"])).default({}),
   // ネームOK: the name is approved; drawing stages wait for this
   nameOk: z.boolean().default(false),
+  // the author's review notes: pins on the storyboard (x, y as fractions of the page) and a page note
+  pins: z
+    .array(
+      z.object({
+        id: z.string().max(40),
+        x: z.number().min(0).max(1),
+        y: z.number().min(0).max(1),
+        // panel in reading order (1-based), or null outside every panel
+        panel: z.int().min(1).max(40).nullable(),
+        text: z.string().max(2000),
+        done: z.boolean().default(false),
+        at: z.string().max(40),
+      }),
+    )
+    .max(100)
+    .default([]),
+  pageNote: z.string().max(4000).default(""),
   due: z.string().max(10).nullable(),
 });
 export type ChapterPage = z.infer<typeof chapterPage>;

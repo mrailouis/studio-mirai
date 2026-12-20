@@ -1,4 +1,5 @@
 import { preSteps } from "./preproduction.ts";
+import { chapterPage } from "./plan.ts";
 import { artStyle } from "./style.ts";
 import { z } from "zod";
 import { name, project } from "./project.ts";
@@ -259,6 +260,14 @@ export const request = z.discriminatedUnion("type", [
     art: artStyle.optional(),
   }),
   // guided pre-production
+  // reader: the author's pins and page note on one storyboard page
+  z.object({
+    type: z.literal("pageNotes"),
+    chapter: z.uuid(),
+    page: z.string().max(40),
+    pins: chapterPage.shape.pins,
+    pageNote: z.string().max(4000),
+  }),
   z.object({ type: z.literal("preLoad") }),
   // the studio chat: one conversation through pre-production
   z.object({

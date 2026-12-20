@@ -904,5 +904,20 @@
   "askImages": "画像を描く前に確認",
   "chapterTitled": "第{n}話「{title}」",
   "messagesCount": "{n}件",
-  "fromVersion": "{name}から"
+  "fromVersion": "{name}から",
+  "read": "読む",
+  "readerTitle": "ネームを読む",
+  "readerPin": "ピン {n}",
+  "readerPageNote": "ページのメモ",
+  "readerPageNoteHint": "ページ全体へのメモ",
+  "readerPinHint": "ここで何を変える？",
+  "readerNoPanel": "コマの外",
+  "readerResolve": "完了にする",
+  "readerReopen": "戻す",
+  "readerShow": "表示",
+  "readerSpread": "{total}ページ中 {a}–{b}",
+  "readerOpen": "未対応のメモ {n}件",
+  "readerNext": "次の見開き",
+  "readerPrev": "前の見開き",
+  "readerHint": "ページをクリックするとコマにメモを付けられます。矢印キーでページをめくります。"
 }

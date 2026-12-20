@@ -366,6 +366,31 @@ try {
     withSheet >= 2,
     "storyboard jobs with a character sheet: " + withSheet,
   );
+  // read it as a book: pin a note on a panel and write a page note
+  await click("Read");
+  const reader = page.getByRole("dialog", { name: "Storyboard reader" });
+  await reader.locator(".leafArt img").first().waitFor();
+  const box = await reader.locator(".leafArt").first().boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.5);
+  await reader
+    .getByRole("textbox", { name: "Pin 1" })
+    .first()
+    .fill("Make her smaller in frame");
+  await reader.getByLabel("Page note").first().click();
+  await reader.getByLabel("Page note").first().fill("Too static overall");
+  await reader.getByRole("textbox", { name: "Pin 1" }).first().click();
+  await page.waitForTimeout(800);
+  await reader.getByRole("button", { name: "Close", exact: true }).click();
+  await reader.waitFor({ state: "detached" });
+  {
+    const pr = JSON.parse(await readFile(join(folder, "project.json"), "utf8"));
+    const pgs = pr.series.chapters[0].pages;
+    const pinned = pgs.find((x) => x.pins.length);
+    assert.ok(pinned, "a page has a pin");
+    assert.equal(pinned.pins[0].text, "Make her smaller in frame");
+    assert.ok(pinned.pins[0].panel >= 1, "pin knows its panel");
+    assert.ok(pgs.some((x) => x.pageNote === "Too static overall"));
+  }
   await proceed("Board").click();
   await heading("7. Board");
   await story.getByText(/Pre-production complete/).waitFor();

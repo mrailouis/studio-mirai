@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   Check,
   PenLine,
+  BookOpen,
 } from "lucide-react";
 import type { Bridge, Request, State } from "../../packages/core/ipc";
 import {
@@ -25,6 +26,7 @@ import { roles } from "../../packages/core/scaffold";
 import { boards } from "../../packages/core/preproduction";
 import { Guide } from "./Guide";
 import { Studio } from "./Studio";
+import { Reader } from "./Reader";
 import { Documents } from "./Documents";
 const t = (k: string, v: Record<string, unknown> = {}) =>
   String(i18n.t(k, v as never));
@@ -493,6 +495,7 @@ export function Chapters(props: Props & { mode?: ChapterMode }) {
   const chapters = s.project?.series.chapters ?? [];
   const [sel, select] = useState("");
   const [batchMedium, setBatchMedium] = useState<"blue" | "pencil">("pencil");
+  const [reading, setReading] = useState(false);
   const c = chapters.find((x) => x.id === sel) ?? chapters.at(-1);
   const next = (chapters.at(-1)?.number ?? 0) + 1;
   const route = (s.project as { route?: Target } | undefined)?.route;
@@ -626,6 +629,14 @@ export function Chapters(props: Props & { mode?: ChapterMode }) {
                 : t("chapterN", { n: c.number })}
             </h3>
             <div className="actions">
+              <button
+                className="primary"
+                disabled={!c.pages.some((x) => x.names.length)}
+                onClick={() => setReading(true)}
+              >
+                <BookOpen />
+                {t("read")}
+              </button>
               {chapters.length > 1 && (
                 <select
                   aria-label={t("chapters")}
@@ -662,6 +673,9 @@ export function Chapters(props: Props & { mode?: ChapterMode }) {
               </button>
             </div>
           </div>
+          {reading && (
+            <Reader {...props} chapter={c} close={() => setReading(false)} />
+          )}
           <p>{c.synopsis}</p>
           {mode === "storyboard" && (
             <div className="sbAll">

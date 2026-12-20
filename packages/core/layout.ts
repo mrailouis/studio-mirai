@@ -534,3 +534,27 @@ export function gap(a: Pt[], b: Pt[], axis: Split["axis"]) {
     : Math.max(B.x - (A.x + A.w), A.x - (B.x + B.w));
 }
 export { grow };
+/** Which panel (1-based, reading order) a point on the page falls in; x, y are fractions of the sheet. */
+export function panelAt(
+  page: Page,
+  direction: "rtl" | "ltr",
+  papers: Paper[],
+  x: number,
+  y: number,
+): number | null {
+  const L = layout(page, direction, papers);
+  const px = x * L.geometry.sheet.w,
+    py = y * L.geometry.sheet.h;
+  const inside = (poly: [number, number][]) => {
+    let hit = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i],
+        [xj, yj] = poly[j];
+      if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi)
+        hit = !hit;
+    }
+    return hit;
+  };
+  const i = L.panels.findIndex((p) => inside(p.poly as [number, number][]));
+  return i < 0 ? null : i + 1;
+}
